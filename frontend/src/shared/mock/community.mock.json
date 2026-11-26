@@ -1,0 +1,2692 @@
+{
+  "source": "亿心通社区开发用虚构数据 · 非真实治理统计",
+  "updatedAt": "2026-09-05T00:00:00.000Z",
+  "regions": [
+    {
+      "code": "710000",
+      "name": "台湾",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "130000",
+      "name": "河北",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "140000",
+      "name": "山西",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "150000",
+      "name": "内蒙古",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "210000",
+      "name": "辽宁",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "220000",
+      "name": "吉林",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "230000",
+      "name": "黑龙江",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "320000",
+      "name": "江苏",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "330000",
+      "name": "浙江",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "340000",
+      "name": "安徽",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "350000",
+      "name": "福建",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "360000",
+      "name": "江西",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "370000",
+      "name": "山东",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "410000",
+      "name": "河南",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "420000",
+      "name": "湖北",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "430000",
+      "name": "湖南",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "440000",
+      "name": "广东",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "450000",
+      "name": "广西",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "460000",
+      "name": "海南",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "510000",
+      "name": "四川",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "520000",
+      "name": "贵州",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "530000",
+      "name": "云南",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "540000",
+      "name": "西藏",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "610000",
+      "name": "陕西",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "620000",
+      "name": "甘肃",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "630000",
+      "name": "青海",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "640000",
+      "name": "宁夏",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "650000",
+      "name": "新疆",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "110000",
+      "name": "北京",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "120000",
+      "name": "天津",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "310000",
+      "name": "上海",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "500000",
+      "name": "重庆",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "810000",
+      "name": "香港",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "820000",
+      "name": "澳门",
+      "parentCode": null,
+      "level": "province"
+    },
+    {
+      "code": "110105",
+      "name": "朝阳区",
+      "parentCode": "110000",
+      "level": "district"
+    },
+    {
+      "code": "310104",
+      "name": "徐汇区",
+      "parentCode": "310000",
+      "level": "district"
+    },
+    {
+      "code": "330100",
+      "name": "杭州市",
+      "parentCode": "330000",
+      "level": "city"
+    },
+    {
+      "code": "330200",
+      "name": "宁波市",
+      "parentCode": "330000",
+      "level": "city"
+    },
+    {
+      "code": "320100",
+      "name": "南京市",
+      "parentCode": "320000",
+      "level": "city"
+    },
+    {
+      "code": "320500",
+      "name": "苏州市",
+      "parentCode": "320000",
+      "level": "city"
+    },
+    {
+      "code": "440100",
+      "name": "广州市",
+      "parentCode": "440000",
+      "level": "city"
+    },
+    {
+      "code": "440300",
+      "name": "深圳市",
+      "parentCode": "440000",
+      "level": "city"
+    },
+    {
+      "code": "510100",
+      "name": "成都市",
+      "parentCode": "510000",
+      "level": "city"
+    },
+    {
+      "code": "420100",
+      "name": "武汉市",
+      "parentCode": "420000",
+      "level": "city"
+    },
+    {
+      "code": "370100",
+      "name": "济南市",
+      "parentCode": "370000",
+      "level": "city"
+    },
+    {
+      "code": "350100",
+      "name": "福州市",
+      "parentCode": "350000",
+      "level": "city"
+    },
+    {
+      "code": "610100",
+      "name": "西安市",
+      "parentCode": "610000",
+      "level": "city"
+    }
+  ],
+  "communities": [
+    {
+      "id": "demo-110105-001",
+      "name": "示例·朝阳区共治社区 01",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-110105-002",
+      "name": "示例·朝阳区共治社区 02",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-003",
+      "name": "示例·朝阳区共治社区 03",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-004",
+      "name": "示例·朝阳区共治社区 04",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-005",
+      "name": "示例·朝阳区共治社区 05",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-006",
+      "name": "示例·朝阳区共治社区 06",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-007",
+      "name": "示例·朝阳区共治社区 07",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-008",
+      "name": "示例·朝阳区共治社区 08",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-009",
+      "name": "示例·朝阳区共治社区 09",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-110105-010",
+      "name": "示例·朝阳区共治社区 10",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-110105-011",
+      "name": "示例·朝阳区共治社区 11",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-110105-012",
+      "name": "示例·朝阳区共治社区 12",
+      "regionCode": "110105",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-310104-001",
+      "name": "示例·徐汇区共治社区 01",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-310104-002",
+      "name": "示例·徐汇区共治社区 02",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-003",
+      "name": "示例·徐汇区共治社区 03",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-004",
+      "name": "示例·徐汇区共治社区 04",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-005",
+      "name": "示例·徐汇区共治社区 05",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-006",
+      "name": "示例·徐汇区共治社区 06",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-007",
+      "name": "示例·徐汇区共治社区 07",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-008",
+      "name": "示例·徐汇区共治社区 08",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-009",
+      "name": "示例·徐汇区共治社区 09",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-010",
+      "name": "示例·徐汇区共治社区 10",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-011",
+      "name": "示例·徐汇区共治社区 11",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-012",
+      "name": "示例·徐汇区共治社区 12",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-013",
+      "name": "示例·徐汇区共治社区 13",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-014",
+      "name": "示例·徐汇区共治社区 14",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-310104-015",
+      "name": "示例·徐汇区共治社区 15",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-310104-016",
+      "name": "示例·徐汇区共治社区 16",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-310104-017",
+      "name": "示例·徐汇区共治社区 17",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-310104-018",
+      "name": "示例·徐汇区共治社区 18",
+      "regionCode": "310104",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-001",
+      "name": "示例·杭州市共治社区 01",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-002",
+      "name": "示例·杭州市共治社区 02",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-003",
+      "name": "示例·杭州市共治社区 03",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-004",
+      "name": "示例·杭州市共治社区 04",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-005",
+      "name": "示例·杭州市共治社区 05",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-006",
+      "name": "示例·杭州市共治社区 06",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-007",
+      "name": "示例·杭州市共治社区 07",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-008",
+      "name": "示例·杭州市共治社区 08",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-009",
+      "name": "示例·杭州市共治社区 09",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-010",
+      "name": "示例·杭州市共治社区 10",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-011",
+      "name": "示例·杭州市共治社区 11",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-012",
+      "name": "示例·杭州市共治社区 12",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-013",
+      "name": "示例·杭州市共治社区 13",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-014",
+      "name": "示例·杭州市共治社区 14",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-015",
+      "name": "示例·杭州市共治社区 15",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-016",
+      "name": "示例·杭州市共治社区 16",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-017",
+      "name": "示例·杭州市共治社区 17",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-018",
+      "name": "示例·杭州市共治社区 18",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-019",
+      "name": "示例·杭州市共治社区 19",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-020",
+      "name": "示例·杭州市共治社区 20",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-021",
+      "name": "示例·杭州市共治社区 21",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-022",
+      "name": "示例·杭州市共治社区 22",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-023",
+      "name": "示例·杭州市共治社区 23",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-024",
+      "name": "示例·杭州市共治社区 24",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-025",
+      "name": "示例·杭州市共治社区 25",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330100-026",
+      "name": "示例·杭州市共治社区 26",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-027",
+      "name": "示例·杭州市共治社区 27",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-028",
+      "name": "示例·杭州市共治社区 28",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-029",
+      "name": "示例·杭州市共治社区 29",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-030",
+      "name": "示例·杭州市共治社区 30",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-031",
+      "name": "示例·杭州市共治社区 31",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-032",
+      "name": "示例·杭州市共治社区 32",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-033",
+      "name": "示例·杭州市共治社区 33",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-034",
+      "name": "示例·杭州市共治社区 34",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-035",
+      "name": "示例·杭州市共治社区 35",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330100-036",
+      "name": "示例·杭州市共治社区 36",
+      "regionCode": "330100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-001",
+      "name": "示例·宁波市共治社区 01",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-002",
+      "name": "示例·宁波市共治社区 02",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-003",
+      "name": "示例·宁波市共治社区 03",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-004",
+      "name": "示例·宁波市共治社区 04",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-005",
+      "name": "示例·宁波市共治社区 05",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-006",
+      "name": "示例·宁波市共治社区 06",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-007",
+      "name": "示例·宁波市共治社区 07",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-008",
+      "name": "示例·宁波市共治社区 08",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-009",
+      "name": "示例·宁波市共治社区 09",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-010",
+      "name": "示例·宁波市共治社区 10",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-330200-011",
+      "name": "示例·宁波市共治社区 11",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-012",
+      "name": "示例·宁波市共治社区 12",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-013",
+      "name": "示例·宁波市共治社区 13",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-014",
+      "name": "示例·宁波市共治社区 14",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-015",
+      "name": "示例·宁波市共治社区 15",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-330200-016",
+      "name": "示例·宁波市共治社区 16",
+      "regionCode": "330200",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-001",
+      "name": "示例·南京市共治社区 01",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-002",
+      "name": "示例·南京市共治社区 02",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-003",
+      "name": "示例·南京市共治社区 03",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-004",
+      "name": "示例·南京市共治社区 04",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-005",
+      "name": "示例·南京市共治社区 05",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-006",
+      "name": "示例·南京市共治社区 06",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-007",
+      "name": "示例·南京市共治社区 07",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-008",
+      "name": "示例·南京市共治社区 08",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-009",
+      "name": "示例·南京市共治社区 09",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-010",
+      "name": "示例·南京市共治社区 10",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-011",
+      "name": "示例·南京市共治社区 11",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-012",
+      "name": "示例·南京市共治社区 12",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-013",
+      "name": "示例·南京市共治社区 13",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320100-014",
+      "name": "示例·南京市共治社区 14",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-015",
+      "name": "示例·南京市共治社区 15",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-016",
+      "name": "示例·南京市共治社区 16",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-017",
+      "name": "示例·南京市共治社区 17",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-018",
+      "name": "示例·南京市共治社区 18",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-019",
+      "name": "示例·南京市共治社区 19",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-020",
+      "name": "示例·南京市共治社区 20",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320100-021",
+      "name": "示例·南京市共治社区 21",
+      "regionCode": "320100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-001",
+      "name": "示例·苏州市共治社区 01",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-002",
+      "name": "示例·苏州市共治社区 02",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-003",
+      "name": "示例·苏州市共治社区 03",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-004",
+      "name": "示例·苏州市共治社区 04",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-005",
+      "name": "示例·苏州市共治社区 05",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-006",
+      "name": "示例·苏州市共治社区 06",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-007",
+      "name": "示例·苏州市共治社区 07",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-008",
+      "name": "示例·苏州市共治社区 08",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-009",
+      "name": "示例·苏州市共治社区 09",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-010",
+      "name": "示例·苏州市共治社区 10",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-011",
+      "name": "示例·苏州市共治社区 11",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-012",
+      "name": "示例·苏州市共治社区 12",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-013",
+      "name": "示例·苏州市共治社区 13",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-014",
+      "name": "示例·苏州市共治社区 14",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-015",
+      "name": "示例·苏州市共治社区 15",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-016",
+      "name": "示例·苏州市共治社区 16",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-017",
+      "name": "示例·苏州市共治社区 17",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-018",
+      "name": "示例·苏州市共治社区 18",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-019",
+      "name": "示例·苏州市共治社区 19",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-020",
+      "name": "示例·苏州市共治社区 20",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-320500-021",
+      "name": "示例·苏州市共治社区 21",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-022",
+      "name": "示例·苏州市共治社区 22",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-023",
+      "name": "示例·苏州市共治社区 23",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-024",
+      "name": "示例·苏州市共治社区 24",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-025",
+      "name": "示例·苏州市共治社区 25",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-026",
+      "name": "示例·苏州市共治社区 26",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-027",
+      "name": "示例·苏州市共治社区 27",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-320500-028",
+      "name": "示例·苏州市共治社区 28",
+      "regionCode": "320500",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440100-001",
+      "name": "示例·广州市共治社区 01",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440100-002",
+      "name": "示例·广州市共治社区 02",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-003",
+      "name": "示例·广州市共治社区 03",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-004",
+      "name": "示例·广州市共治社区 04",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-005",
+      "name": "示例·广州市共治社区 05",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-006",
+      "name": "示例·广州市共治社区 06",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-007",
+      "name": "示例·广州市共治社区 07",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-008",
+      "name": "示例·广州市共治社区 08",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-009",
+      "name": "示例·广州市共治社区 09",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-010",
+      "name": "示例·广州市共治社区 10",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-011",
+      "name": "示例·广州市共治社区 11",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-012",
+      "name": "示例·广州市共治社区 12",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-013",
+      "name": "示例·广州市共治社区 13",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-014",
+      "name": "示例·广州市共治社区 14",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-015",
+      "name": "示例·广州市共治社区 15",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-016",
+      "name": "示例·广州市共治社区 16",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-017",
+      "name": "示例·广州市共治社区 17",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-018",
+      "name": "示例·广州市共治社区 18",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-019",
+      "name": "示例·广州市共治社区 19",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-020",
+      "name": "示例·广州市共治社区 20",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-021",
+      "name": "示例·广州市共治社区 21",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-022",
+      "name": "示例·广州市共治社区 22",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-023",
+      "name": "示例·广州市共治社区 23",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-024",
+      "name": "示例·广州市共治社区 24",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-025",
+      "name": "示例·广州市共治社区 25",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-026",
+      "name": "示例·广州市共治社区 26",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-027",
+      "name": "示例·广州市共治社区 27",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-028",
+      "name": "示例·广州市共治社区 28",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440100-029",
+      "name": "示例·广州市共治社区 29",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440100-030",
+      "name": "示例·广州市共治社区 30",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440100-031",
+      "name": "示例·广州市共治社区 31",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440100-032",
+      "name": "示例·广州市共治社区 32",
+      "regionCode": "440100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440300-001",
+      "name": "示例·深圳市共治社区 01",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440300-002",
+      "name": "示例·深圳市共治社区 02",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-003",
+      "name": "示例·深圳市共治社区 03",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-004",
+      "name": "示例·深圳市共治社区 04",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-005",
+      "name": "示例·深圳市共治社区 05",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-006",
+      "name": "示例·深圳市共治社区 06",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-007",
+      "name": "示例·深圳市共治社区 07",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-008",
+      "name": "示例·深圳市共治社区 08",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-009",
+      "name": "示例·深圳市共治社区 09",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-010",
+      "name": "示例·深圳市共治社区 10",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-011",
+      "name": "示例·深圳市共治社区 11",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-012",
+      "name": "示例·深圳市共治社区 12",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-013",
+      "name": "示例·深圳市共治社区 13",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-014",
+      "name": "示例·深圳市共治社区 14",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-015",
+      "name": "示例·深圳市共治社区 15",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-016",
+      "name": "示例·深圳市共治社区 16",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-017",
+      "name": "示例·深圳市共治社区 17",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-018",
+      "name": "示例·深圳市共治社区 18",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-019",
+      "name": "示例·深圳市共治社区 19",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-020",
+      "name": "示例·深圳市共治社区 20",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-021",
+      "name": "示例·深圳市共治社区 21",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-440300-022",
+      "name": "示例·深圳市共治社区 22",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440300-023",
+      "name": "示例·深圳市共治社区 23",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440300-024",
+      "name": "示例·深圳市共治社区 24",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-440300-025",
+      "name": "示例·深圳市共治社区 25",
+      "regionCode": "440300",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-001",
+      "name": "示例·成都市共治社区 01",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-002",
+      "name": "示例·成都市共治社区 02",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-003",
+      "name": "示例·成都市共治社区 03",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-004",
+      "name": "示例·成都市共治社区 04",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-005",
+      "name": "示例·成都市共治社区 05",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-006",
+      "name": "示例·成都市共治社区 06",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-007",
+      "name": "示例·成都市共治社区 07",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-008",
+      "name": "示例·成都市共治社区 08",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-009",
+      "name": "示例·成都市共治社区 09",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-010",
+      "name": "示例·成都市共治社区 10",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-011",
+      "name": "示例·成都市共治社区 11",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-012",
+      "name": "示例·成都市共治社区 12",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-510100-013",
+      "name": "示例·成都市共治社区 13",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-014",
+      "name": "示例·成都市共治社区 14",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-015",
+      "name": "示例·成都市共治社区 15",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-016",
+      "name": "示例·成都市共治社区 16",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-017",
+      "name": "示例·成都市共治社区 17",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-018",
+      "name": "示例·成都市共治社区 18",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-019",
+      "name": "示例·成都市共治社区 19",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-020",
+      "name": "示例·成都市共治社区 20",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-021",
+      "name": "示例·成都市共治社区 21",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-022",
+      "name": "示例·成都市共治社区 22",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-023",
+      "name": "示例·成都市共治社区 23",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-510100-024",
+      "name": "示例·成都市共治社区 24",
+      "regionCode": "510100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-001",
+      "name": "示例·武汉市共治社区 01",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-002",
+      "name": "示例·武汉市共治社区 02",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-003",
+      "name": "示例·武汉市共治社区 03",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-004",
+      "name": "示例·武汉市共治社区 04",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-005",
+      "name": "示例·武汉市共治社区 05",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-006",
+      "name": "示例·武汉市共治社区 06",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-007",
+      "name": "示例·武汉市共治社区 07",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-420100-008",
+      "name": "示例·武汉市共治社区 08",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-009",
+      "name": "示例·武汉市共治社区 09",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-010",
+      "name": "示例·武汉市共治社区 10",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-011",
+      "name": "示例·武汉市共治社区 11",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-012",
+      "name": "示例·武汉市共治社区 12",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-013",
+      "name": "示例·武汉市共治社区 13",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-014",
+      "name": "示例·武汉市共治社区 14",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-420100-015",
+      "name": "示例·武汉市共治社区 15",
+      "regionCode": "420100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-001",
+      "name": "示例·济南市共治社区 01",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-002",
+      "name": "示例·济南市共治社区 02",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-370100-003",
+      "name": "示例·济南市共治社区 03",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-370100-004",
+      "name": "示例·济南市共治社区 04",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-370100-005",
+      "name": "示例·济南市共治社区 05",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-006",
+      "name": "示例·济南市共治社区 06",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-007",
+      "name": "示例·济南市共治社区 07",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-008",
+      "name": "示例·济南市共治社区 08",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-009",
+      "name": "示例·济南市共治社区 09",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-010",
+      "name": "示例·济南市共治社区 10",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-011",
+      "name": "示例·济南市共治社区 11",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-012",
+      "name": "示例·济南市共治社区 12",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-013",
+      "name": "示例·济南市共治社区 13",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-370100-014",
+      "name": "示例·济南市共治社区 14",
+      "regionCode": "370100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-001",
+      "name": "示例·福州市共治社区 01",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-002",
+      "name": "示例·福州市共治社区 02",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-003",
+      "name": "示例·福州市共治社区 03",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-004",
+      "name": "示例·福州市共治社区 04",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-005",
+      "name": "示例·福州市共治社区 05",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-006",
+      "name": "示例·福州市共治社区 06",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-007",
+      "name": "示例·福州市共治社区 07",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-008",
+      "name": "示例·福州市共治社区 08",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-350100-009",
+      "name": "示例·福州市共治社区 09",
+      "regionCode": "350100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-001",
+      "name": "示例·西安市共治社区 01",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-002",
+      "name": "示例·西安市共治社区 02",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-610100-003",
+      "name": "示例·西安市共治社区 03",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "demo-610100-004",
+      "name": "示例·西安市共治社区 04",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-005",
+      "name": "示例·西安市共治社区 05",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-006",
+      "name": "示例·西安市共治社区 06",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-007",
+      "name": "示例·西安市共治社区 07",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-008",
+      "name": "示例·西安市共治社区 08",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-009",
+      "name": "示例·西安市共治社区 09",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    },
+    {
+      "id": "demo-610100-010",
+      "name": "示例·西安市共治社区 10",
+      "regionCode": "610100",
+      "verified": true,
+      "isPublic": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z",
+      "litAt": null
+    }
+  ],
+  "stories": [
+    {
+      "id": "trust-property",
+      "regionCode": "310104",
+      "title": "老旧小区物业信托制",
+      "summary": "把公共收益讲清楚，让每一笔支出都能被看见。",
+      "topic": "物业治理",
+      "body": "从公开账本开始，邀请居民代表共同梳理服务清单，定期公开预算与执行情况。\n\n建立议事机制：收集诉求、讨论服务标准、明确责任与反馈时限。\n\n这是用于开发和交互验证的虚构案例，不对应真实社区，也不构成治理效果承诺。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "response-loop",
+      "regionCode": "110105",
+      "title": "接诉即办闭环机制",
+      "summary": "从诉求收集到回访，用一张清单串起处理全过程。",
+      "topic": "居民服务",
+      "body": "为居民诉求设置统一入口，按事项分类流转到责任人，并记录每一个处理节点。\n\n办结后邀请居民反馈，未解决的问题重新进入协商流程。\n\n本内容为虚构开发示例，不含真实居民诉求。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "community-council",
+      "regionCode": "330100",
+      "title": "红白理事会微治理",
+      "summary": "让居民共同商量，把身边的小事办得更有温度。",
+      "topic": "协商共治",
+      "body": "组织居民共同制定简明的议事规则，尊重不同家庭的实际需要。\n\n通过公开讨论形成共识，提供自愿参与的互助服务，并定期复盘。\n\n本内容为虚构开发示例，正式内容待团队审核。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "shared-garden",
+      "regionCode": "510100",
+      "title": "把闲置角落变成邻里花园",
+      "summary": "居民共同认领维护，让公共空间持续有人关心。",
+      "topic": "公共空间",
+      "body": "先收集周边居民意见，明确空间使用边界，再共同制定维护约定。\n\n这是虚构演示内容。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "elderly-service",
+      "regionCode": "440100",
+      "title": "家门口的助老服务网络",
+      "summary": "从需求清单出发，让邻里互助更容易找到彼此。",
+      "topic": "居民服务",
+      "body": "以自愿参与、最少信息采集为原则，联动已有的公共服务资源。\n\n这是虚构演示内容，不包含个人信息。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    },
+    {
+      "id": "parking-dialogue",
+      "regionCode": "320500",
+      "title": "停车难题，坐下来一起谈",
+      "summary": "把分散的意见汇成一份可讨论的公共方案。",
+      "topic": "协商共治",
+      "body": "先厘清现有空间与需求，再通过居民议事比较不同方案的影响。\n\n这是虚构演示内容。",
+      "published": true,
+      "updatedAt": "2026-09-05T00:00:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "org": "示范社区",
+  "people": [
+    {
+      "name": "张三",
+      "username": "zhangsan",
+      "password": "abc12345",
+      "unit": "综合办",
+      "title": "主任",
+      "role": "admin"
+    },
+    {
+      "name": "李四",
+      "username": "lisi",
+      "password": "abc12345",
+      "unit": "综合办",
+      "title": "干事"
+    },
+    {
+      "name": "王五",
+      "username": "wangwu",
+      "password": "abc12345",
+      "unit": "服务组"
+    }
+  ]
+}

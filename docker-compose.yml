@@ -1,0 +1,26 @@
+# 本地开发用 MySQL 8。数据落在命名卷 yxt-mysql，不挂 C 盘目录（Windows 下随机 IO 会慢 3-5 倍）。
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: yxt-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: yxt_root_2026
+      MYSQL_DATABASE: yixintong
+      MYSQL_USER: yxt
+      MYSQL_PASSWORD: yxt_dev_2026
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - yxt-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pyxt_root_2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  yxt-mysql:

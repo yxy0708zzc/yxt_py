@@ -1,0 +1,23 @@
+# 运行时依赖（虚拟环境内：pip install -r requirements.txt）
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic-settings>=2.6
+python-multipart>=0.0.12
+argon2-cffi>=23.1
+httpx>=0.27
+itsdangerous>=2.2
+sqlalchemy[asyncio]>=2.0
+aiomysql>=0.2.0
+cryptography>=43.0
+
+# 文档生成（版式对齐是主要风险点）
+python-docx>=1.1
+openpyxl>=3.1
+reportlab>=4.2
+mammoth>=1.8
+
+# 开发与测试
+pytest>=8.3
+pytest-asyncio>=0.24
+ruff>=0.7
+mypy>=1.13

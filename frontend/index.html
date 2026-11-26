@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="亿心通官网" />
+    <title>亿心通</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <section
+      id="yxt-fatal-fallback"
+      role="alert"
+      style="
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        background: white;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 18px;
+        text-align: center;
+        padding: 24px;
+      "
+    >
+      <img
+        src="/src/assets/figma/offline-mascot.png"
+        alt="粉色亿心通吉祥物"
+        style="width: 220px; max-width: 75%"
+      />
+      <p style="font-size: 16px; color: #50454e">页面繁忙，请刷新后重试</p>
+      <button
+        type="button"
+        id="yxt-fatal-refresh"
+        style="
+          border: 0;
+          border-radius: 24px;
+          background: #a5292b;
+          color: white;
+          padding: 13px 34px;
+          font: inherit;
+          cursor: pointer;
+        "
+      >
+        刷新页面
+      </button>
+    </section>
+    <script>
+      ;(() => {
+        const panel = document.getElementById('yxt-fatal-fallback')
+        const show = () => {
+          panel.style.display = 'flex'
+        }
+        document
+          .getElementById('yxt-fatal-refresh')
+          .addEventListener('click', () => location.reload())
+        window.addEventListener('yxt:page-busy', () => {
+          // 只在页面确实是空白时才提示，避免加载慢一点就误报
+          if (empty()) show()
+        })
+        const empty = () => {
+          // 不要依赖具体布局的 #main-content：工作区/管理端是另一套布局，没有这个节点，
+          // 用 #app 是否已渲染出内容判断更可靠。
+          const app = document.getElementById('app')
+          if (!app || !app.children.length) return true
+          const text = (app.textContent || '').trim()
+          return !text && !app.querySelector('input,textarea,canvas,svg,img')
+        }
+        const hide = () => {
+          panel.style.display = 'none'
+        }
+        let emptySince = Date.now()
+        setInterval(() => {
+          if (!empty()) {
+            emptySince = Date.now()
+            hide()
+          } else if (Date.now() - emptySince > 12000) show()
+        }, 2000)
+        window.addEventListener(
+          'error',
+          (event) => {
+            if (event.target instanceof HTMLScriptElement || empty()) show()
+          },
+          true,
+        )
+        window.addEventListener('unhandledrejection', () => {
+          if (empty()) show()
+        })
+      })()
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
