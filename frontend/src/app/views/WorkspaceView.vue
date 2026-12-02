@@ -39,7 +39,8 @@ function closePanels() {
 async function logout() {
   openPanel.value = null
   await auth.logout()
-  void router.push('/workspace/chat')
+  // 退出后回首页；工作区需要登录，留在原地会被重定向到登录页
+  void router.push('/')
 }
 
 async function openMessage(item: WorkspaceMessage) {

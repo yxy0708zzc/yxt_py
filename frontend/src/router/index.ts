@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isPublicPath } from '../shared/config/navigation'
 import { useAuthStore } from '../shared/stores/auth'
 import { showBusyPage } from '../shared/utils/pageRecovery'
 import { completedStepDestination, rememberPageLocation } from '../shared/utils/navigationFlow'
@@ -149,10 +150,10 @@ const router = createRouter({
       redirect: (to) => ({ path: '/workspace/info', query: to.query }),
     },
     {
-      // 工作区：进入应用的界面，未登录也可浏览（写操作仍由各接口鉴权）
+      // 工作区：应用内界面，需要登录后才能使用真正的对话
       path: '/workspace',
       component: () => import('../app/views/WorkspaceView.vue'),
-      meta: { title: '工作区', chrome: false, guest: true },
+      meta: { title: '工作区', chrome: false },
       children: [
         { path: '', redirect: '/workspace/chat' },
         {
@@ -256,7 +257,12 @@ router.beforeEach(async (to) => {
     return false
   }
   if (alreadyInitialized) await auth.verifySession()
-  if (!auth.isLoggedIn && to.path !== '/' && to.meta.authPage !== true && to.meta.guest !== true)
+  if (
+    !auth.isLoggedIn &&
+    !isPublicPath(to.path) &&
+    to.meta.authPage !== true &&
+    to.meta.guest !== true
+  )
     return { path: '/login', query: { redirect: to.fullPath } }
   const completed = completedStepDestination(to.path, to.query.redirect, auth.user)
   if (completed && completed !== to.fullPath) return completed

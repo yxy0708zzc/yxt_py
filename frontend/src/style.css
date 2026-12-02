@@ -87,16 +87,18 @@ a:focus-visible {
 }
 
 .site-header__inner {
-  display: flex;
+  display: grid;
   height: 100%;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
 }
 
 .brand {
   display: inline-flex;
+  grid-column: 1;
   flex: none;
   align-items: center;
+  justify-self: start;
   text-decoration: none;
 }
 
@@ -109,9 +111,32 @@ a:focus-visible {
 
 .site-header__navigation {
   display: flex;
+  grid-column: 2;
   min-width: 0;
   align-items: center;
+  justify-self: center;
   gap: 10px;
+}
+
+/* 右侧账号区：未登录是一个「登录」，登录后是头像菜单，位置不变 */
+.site-header__actions {
+  display: flex;
+  grid-column: 3;
+  align-items: center;
+  justify-self: end;
+}
+
+.site-header__actions .header-login,
+.site-header__actions .header-login--solo {
+  margin-left: 0;
+}
+
+/* 桌面：登录按钮在右侧；移动端：收进折叠菜单 */
+.header-login.header-login--desktop {
+  display: inline-flex;
+}
+.header-login.header-login--mobile {
+  display: none;
 }
 
 .site-header__link {
@@ -180,6 +205,7 @@ a:focus-visible {
 }
 
 .site-header--chat .site-header__inner {
+  display: flex;
   width: calc(100% - 80px);
   max-width: none;
   justify-content: flex-start;
@@ -558,6 +584,19 @@ a:focus-visible {
 @media (max-width: 860px) {
   .page-container {
     width: min(calc(100% - 32px), var(--page-width));
+  }
+
+  .site-header__inner {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .header-login.header-login--desktop {
+    display: none;
+  }
+
+  .header-login.header-login--mobile {
+    display: inline-flex;
   }
 
   .site-header__menu-button {

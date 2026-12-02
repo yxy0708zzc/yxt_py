@@ -44,7 +44,8 @@ function toggleChatSidebar() {
 async function logout() {
   await auth.logout()
   closeAccountMenu()
-  void router.push('/login')
+  // 退出后回到首页（未登录也能浏览栏目），不强制弹登录页
+  void router.push('/')
 }
 
 function onWindowKeydown(event: KeyboardEvent) {
@@ -117,42 +118,54 @@ watch(
           {{ item.label }}
         </RouterLink>
 
-        <RouterLink v-if="!auth.isLoggedIn" class="header-login" to="/login">登录</RouterLink>
+        <RouterLink
+          v-if="!auth.isLoggedIn"
+          class="header-login header-login--mobile"
+          to="/login"
+          >登录</RouterLink
+        >
       </nav>
 
-      <RouterLink
-        v-if="isAuthPage && !auth.isLoggedIn"
-        class="header-login header-login--solo"
-        to="/login"
-        >登录</RouterLink
-      >
-
-      <div
-        v-if="auth.isLoggedIn"
-        class="account-menu"
-        :class="{ 'account-menu--chat': isChat }"
-        @click.stop
-      >
-        <button
-          class="account-menu__trigger"
-          type="button"
-          :aria-expanded="accountOpen"
-          aria-haspopup="menu"
-          @click="toggleAccountMenu"
+      <div class="site-header__actions">
+        <RouterLink
+          v-if="isAuthPage && !auth.isLoggedIn"
+          class="header-login header-login--solo"
+          to="/login"
+          >登录</RouterLink
         >
-          <img :src="accountAvatar" alt="" />
-          <span>{{ auth.user?.username || '个人中心' }}</span>
-        </button>
-        <nav v-if="accountOpen" class="account-menu__panel" aria-label="个人账户" role="menu">
-          <RouterLink v-if="!isChat" to="/workspace" role="menuitem">进入应用</RouterLink>
-          <span v-if="!isChat" class="account-menu__divider" />
-          <RouterLink to="/workspace/info?tab=info" role="menuitem">个人信息</RouterLink>
-          <RouterLink to="/workspace/messages" role="menuitem">消息</RouterLink>
-          <span class="account-menu__divider" />
-          <button type="button" role="menuitem" @click="logout">退出登录</button>
-        </nav>
+        <RouterLink
+          v-if="!auth.isLoggedIn && !isAuthPage && !isChat"
+          class="header-login header-login--desktop"
+          to="/login"
+          >登录</RouterLink
+        >
+        <div
+          v-if="auth.isLoggedIn"
+          class="account-menu"
+          :class="{ 'account-menu--chat': isChat }"
+          @click.stop
+        >
+          <button
+            class="account-menu__trigger"
+            type="button"
+            :aria-expanded="accountOpen"
+            aria-haspopup="menu"
+            @click="toggleAccountMenu"
+          >
+            <img :src="accountAvatar" alt="" />
+            <span>{{ auth.user?.username || '个人中心' }}</span>
+          </button>
+          <nav v-if="accountOpen" class="account-menu__panel" aria-label="个人账户" role="menu">
+            <RouterLink v-if="!isChat" to="/workspace" role="menuitem">进入应用</RouterLink>
+            <span v-if="!isChat" class="account-menu__divider" />
+            <RouterLink to="/workspace/info?tab=info" role="menuitem">个人信息</RouterLink>
+            <RouterLink to="/workspace/messages" role="menuitem">消息</RouterLink>
+            <span class="account-menu__divider" />
+            <button type="button" role="menuitem" @click="logout">退出登录</button>
+          </nav>
+        </div>
+        <RouterLink v-else-if="isChat" class="chat-account" to="/login">登录</RouterLink>
       </div>
-      <RouterLink v-else-if="isChat" class="chat-account" to="/login">登录</RouterLink>
     </div>
   </header>
 </template>
