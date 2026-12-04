@@ -20,8 +20,7 @@ export interface ChatToolCall {
   summary?: string
 }
 
-/** AI 生成的文档（docx / xlsx / pdf），附在回答下方展示与下载。 */
-export interface ChatDocument {
+/** AI 生成的文档（docx / xlsx / pdf），附在回答下方展示与下载。 */export interface ChatDocument {
   id: string
   filename: string
   mime?: string
@@ -45,9 +44,54 @@ export interface ChatMessage {
   documents?: ChatDocument[]
   /** 本轮工具调用轨迹（检索、生成文档等）。 */
   tools?: ChatToolCall[]
+  /** 本轮向用户提出的问题卡片（ask_user 工具）。 */
+  questions?: ChatQuestionCard
+  /** 用户对问题卡片的回答（存在用户消息上，只用于本次对话）。 */
+  answers?: ChatAnswer[]
+  /** 本轮视觉附件的使用情况（用于告知用户哪些没进去）。 */
+  vision?: ChatVisionStats
   status: ChatMessageStatus
   /** 已撤回：不再参与模型上下文，只保留在记录里备查。 */
   retracted?: boolean
+}
+
+/** 视觉附件统计：实际送入模型的张数 / 被截掉的张数，以及扫描件页数。 */
+export interface ChatVisionStats {
+  imagesUsed: number
+  imagesSkipped: number
+  pdfPagesUsed: number
+  pdfPagesTotal: number
+}
+
+/** 问题卡片里的单个选项。 */
+export interface ChatQuestionOption {
+  label: string
+  value: string
+}
+
+/** 问题卡片里的单个问题。 */
+export interface ChatQuestion {
+  id: string
+  question: string
+  why?: string
+  options: ChatQuestionOption[]
+  multiSelect?: boolean
+  allowCustom?: boolean
+  customHint?: string
+}
+
+/** 一张问题卡片：1–5 题，前端分页展示。 */
+export interface ChatQuestionCard {
+  id: string
+  intro?: string
+  questions: ChatQuestion[]
+}
+
+/** 用户对某一题的回答；kind=skipped 表示跳过。 */
+export interface ChatAnswer {
+  questionId: string
+  value: string
+  kind: 'option' | 'custom' | 'skipped'
 }
 
 /** 项目：对话上层的文件夹，纯本地组织方式（不跨设备）。 */

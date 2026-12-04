@@ -64,7 +64,9 @@ app_py/
 │   └── test_manager.py      平台管理员登录与概览
 │
 ├── ops/                     系统运维脚本（不进业务代码）
-│   ├── dev.py               本地启动
+│   ├── dev.py               本地启动（MySQL + 后端 + 前端）
+│   ├── import_laws.py       导入法规到法律库（laws 表，支持 --dry-run）
+│   ├── import_cases.py      导入案例到案例库（local_cases 表，支持 --dry-run）
 │   ├── migrate_sqlite.py    SQLite → MySQL 迁移
 │   └── create_admin.py      建入库管理员（引导用，一般不需要）
 │

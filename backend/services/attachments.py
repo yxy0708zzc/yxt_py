@@ -3,7 +3,9 @@
 与"生成的文档"（services/documents.py）分开：这里是输入，那边是产出。
 - 存盘：data/attachments/{id}{.ext}
 - 登记：chat_attachments（状态 ready → 发送后 bound）
-- 文本抽取：docx / xlsx / txt / md / csv 抽成纯文本，供模型阅读；其他类型只给文件名。
+- 文本抽取：pdf / docx / xlsx / txt / md / csv / json 抽成纯文本（最多 16384 字），供模型阅读；
+  图片与扫描件 PDF 没有文字层，改为压缩后以 image_url 交给多模态模型（原文件不动）。
+- 压缩副本缓存在 attachments/thumbs/，长边 1024、JPEG q80，扫描件按 150 DPI 渲染前 5 页。
 
 限制（与 Node 版一致）：单会话最多 10 个、合计 25 MiB。
 """
@@ -23,9 +25,25 @@ MAX_FILES_PER_CONVERSATION = 10
 MAX_CONVERSATION_BYTES = 25 * 1024 * 1024
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_EXT = {
-    "pdf", "docx", "doc", "xlsx", "xls", "csv", "txt", "md", "json", "png", "jpg", "jpeg", "webp",
+    "pdf", "docx", "xlsx", "csv", "txt", "md", "json", "png", "jpg", "jpeg", "webp",
 }
-MAX_TEXT_CHARS = 4000
+MAX_TEXT_CHARS = 16384
+
+# 视觉：图片不再只给文件名，而是压缩后以 image_url 形式交给模型。
+# 原文件不动，压缩只影响「模型看到的副本」，结果缓存到 attachments/thumbs/。
+IMAGE_EXTS = {"png", "jpg", "jpeg", "webp"}
+VISION_MAX_EDGE = 1024
+VISION_JPEG_QUALITY = 80
+VISION_MAX_PDF_PAGES = 20
+VISION_PDF_DPI = 150
+
+# 后续轮次继续带上历史附件的预算：文本合计多少字、最多几张图
+PRIOR_TEXT_BUDGET = 16384
+PRIOR_MAX_IMAGES = 5
+PRIOR_MAX_PDF_PAGES = 20
+
+# 进程内 data URL 缓存：命中后不再重复编码（换了进程自动失效）
+_DATA_URL_CACHE: dict[str, str] = {}
 
 
 def attachments_dir() -> Path:
@@ -179,22 +197,43 @@ def extract_text(row: dict) -> str:
     try:
         if ext in ("txt", "md", "csv", "json"):
             return path.read_text("utf-8", "ignore")[:MAX_TEXT_CHARS]
+        if ext == "pdf":
+            from pypdf import PdfReader
+
+            reader = PdfReader(str(path))
+            lines: list[str] = []
+            length = 0
+            for page in reader.pages:
+                text = (page.extract_text() or "").strip()
+                if not text:
+                    continue
+                lines.append(text)
+                length += len(text)
+                if length >= MAX_TEXT_CHARS:
+                    break
+            return "\n".join(lines)[:MAX_TEXT_CHARS]
         if ext == "docx":
             from docx import Document
 
             document = Document(str(path))
-            text = "\n".join(p.text for p in document.paragraphs if p.text.strip())
-            return text[:MAX_TEXT_CHARS]
+            parts = [p.text for p in document.paragraphs if p.text.strip()]
+            # 表格内容同样需要给模型看到（方案、名册、清单常放在表里）
+            for table in document.tables:
+                for row_cells in table.rows:
+                    cells = [cell.text.strip() for cell in row_cells.cells]
+                    if any(cells):
+                        parts.append("\t".join(cells))
+            return "\n".join(parts)[:MAX_TEXT_CHARS]
         if ext == "xlsx":
-            from openpyxl import load_workbook
-
             import io as _io
+
+            from openpyxl import load_workbook
 
             workbook = load_workbook(_io.BytesIO(path.read_bytes()), read_only=True, data_only=True)
             lines: list[str] = []
             for sheet in workbook.worksheets:
-                for row in sheet.iter_rows(values_only=True):
-                    lines.append("\t".join("" if cell is None else str(cell) for cell in row))
+                for values in sheet.iter_rows(values_only=True):
+                    lines.append("\t".join("" if cell is None else str(cell) for cell in values))
                     if sum(len(item) for item in lines) > MAX_TEXT_CHARS:
                         break
             workbook.close()
@@ -202,3 +241,186 @@ def extract_text(row: dict) -> str:
     except Exception:  # noqa: BLE001 - 抽取失败不影响上传与对话
         return ""
     return ""
+
+
+def thumbs_dir() -> Path:
+    path = settings.data_path / "attachments" / "thumbs"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _compress_jpeg(
+    raw: bytes, *, max_edge: int = VISION_MAX_EDGE, quality: int = VISION_JPEG_QUALITY
+) -> bytes:
+    """压成送模型用的小 JPEG：长边 max_edge、透明底转白、EXIF 方向纠正。"""
+    import io
+
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(raw)) as image:
+        image = ImageOps.exif_transpose(image)
+        transparent = image.mode in ("RGBA", "LA") or (
+            image.mode == "P" and "transparency" in image.info
+        )
+        if transparent:
+            rgba = image.convert("RGBA")
+            canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+            canvas.paste(rgba, mask=rgba.split()[-1])
+            image = canvas
+        else:
+            image = image.convert("RGB")
+        image.thumbnail((max_edge, max_edge), Image.LANCZOS)
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=quality, optimize=True)
+        return buffer.getvalue()
+
+
+def _data_url(jpeg: bytes) -> str:
+    import base64
+
+    return "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+
+
+def _cached_data_url(cache_key: str, build) -> str:
+    """同一附件重复提问时不重复压缩；进程内再缓存 data URL，省掉重复 base64。"""
+    hit = _DATA_URL_CACHE.get(cache_key)
+    if hit:
+        return hit
+    path = thumbs_dir() / f"{cache_key}.jpg"
+    jpeg: bytes | None = None
+    if path.is_file():
+        try:
+            jpeg = path.read_bytes()
+        except OSError:
+            jpeg = None
+    if jpeg is None:
+        jpeg = build()
+        try:
+            path.write_bytes(jpeg)
+        except OSError:
+            pass
+    url = _data_url(jpeg)
+    if len(_DATA_URL_CACHE) >= 64:
+        _DATA_URL_CACHE.clear()
+    _DATA_URL_CACHE[cache_key] = url
+    return url
+
+
+def image_data_url(row: dict) -> str:
+    """图片附件 → 压缩后的 data URL。"""
+    path = attachments_dir() / f"{row['id']}.{row['ext']}"
+    if not path.is_file():
+        return ""
+    key = f"{row['id']}-img-{VISION_MAX_EDGE}"
+    try:
+        return _cached_data_url(key, lambda: _compress_jpeg(path.read_bytes()))
+    except Exception:  # noqa: BLE001 - 压缩失败时退回只给文件名
+        return ""
+
+
+def pdf_page_images(row: dict) -> tuple[list[str], int]:
+    """没有文字层的 PDF（扫描件）→ 前几页渲染成压缩图；同时返回总页数。"""
+    path = attachments_dir() / f"{row['id']}.{row['ext']}"
+    if not path.is_file():
+        return [], 0
+    urls: list[str] = []
+    try:
+        import fitz
+
+        with fitz.open(str(path)) as document:
+            total = len(document)
+            for index in range(min(total, VISION_MAX_PDF_PAGES)):
+                key = f"{row['id']}-p{index}-{VISION_MAX_EDGE}"
+
+                def build(page_index: int = index) -> bytes:
+                    pixmap = document[page_index].get_pixmap(dpi=VISION_PDF_DPI)
+                    return _compress_jpeg(pixmap.tobytes("png"))
+
+                urls.append(_cached_data_url(key, build))
+    except Exception:  # noqa: BLE001 - 渲染失败时退回只给文件名
+        return [], 0
+    return [url for url in urls if url], total
+
+
+def pdf_total_pages(row: dict) -> int:
+    """不渲染，只读页数（用于给前端的“共 N 页”提示）。"""
+    path = attachments_dir() / f"{row['id']}.{row['ext']}"
+    if not path.is_file():
+        return 0
+    try:
+        import fitz
+
+        with fitz.open(str(path)) as document:
+            return len(document)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def vision_images(row: dict, *, has_text: bool) -> list[str]:
+    """该附件需要以图片形式交给模型时，返回压缩后的 data URL 列表。"""
+    ext = row["ext"]
+    if ext in IMAGE_EXTS:
+        url = image_data_url(row)
+        return [url] if url else []
+    if ext == "pdf" and not has_text:
+        urls, _total = pdf_page_images(row)
+        return urls
+    return []
+
+
+async def collect_prior(
+    conn: AsyncConnection,
+    user_id: str,
+    conversation_id: str,
+    *,
+    exclude_ids: list[str],
+    text_budget: int = PRIOR_TEXT_BUDGET,
+    max_images: int = PRIOR_MAX_IMAGES,
+    max_pdf_pages: int = PRIOR_MAX_PDF_PAGES,
+) -> list[dict]:
+    """本次会话此前上传过的附件，供后续轮次继续参考。
+
+    按时间倒序取，遇到预算用完就停；exclude_ids 是本轮刚上传的附件（已在当轮注入）。
+    普通图片与扫描件页图各自限额，避免一个 20 页扫描件把图片名额吃光。
+    """
+    rows = await fetch_all(
+        conn,
+        "SELECT * FROM chat_attachments WHERE user_id=:uid AND conversation_id=:cid "
+        "AND status IN ('ready','bound') ORDER BY created_at DESC",
+        {"uid": user_id, "cid": conversation_id},
+    )
+    excluded = set(exclude_ids)
+    result: list[dict] = []
+    text_left = text_budget
+    images_left = max_images
+    pages_left = max_pdf_pages
+    for row in rows:
+        if row["id"] in excluded:
+            continue
+        if text_left <= 0 and images_left <= 0 and pages_left <= 0:
+            break
+        text = extract_text(row)
+        is_pdf = row["ext"] == "pdf"
+        images: list[str] = []
+        if not text:
+            if is_pdf and pages_left > 0:
+                images = vision_images(row, has_text=False)[:pages_left]
+                pages_left -= len(images)
+            elif not is_pdf and images_left > 0:
+                images = vision_images(row, has_text=False)[:images_left]
+                images_left -= len(images)
+        if text:
+            text = text[:text_left]
+            text_left -= len(text)
+        if not text and not images:
+            continue
+        result.append(
+            {
+                "filename": row["filename"],
+                "text": text,
+                "images": images,
+                "kind": "pdf" if is_pdf else "image",
+                "pagesTotal": pdf_total_pages(row) if images and is_pdf else 0,
+            }
+        )
+    return result

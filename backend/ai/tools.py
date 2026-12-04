@@ -1,7 +1,15 @@
 """工具定义与执行（对应 Node 版 tools.mjs + runChatTool）。
 
-7 个工具：read_guide / search_cases / write_docx / write_xlsx / write_pdf /
-send_bulk_message / finish_task。
+8 个工具：read_guide / search_cases / search_laws / write_docx /
+write_xlsx / write_pdf / send_bulk_message / finish_task。
+
+三个资料库各一个查询入口，全部写在本文件：
+- 指导文档：md 文件，按编号整篇读；
+- 案例库：MySQL `local_cases`，关键词/分类检索；
+- 法律库：MySQL `laws`，关键词/分类检索，一次带回命中条文段落。
+
+新增资料库时照此办理：一个工具 + 一个 `_search_xxx()` 函数 + 一张表（或一类文件），
+不要另外拆 service；写入与批量导入放 `ops/`。
 
 约束：
 - 单次回答最多产出 1 份文档（MAX_DOCS_PER_REPLY）；
@@ -23,13 +31,21 @@ from backend.services import accounts, documents
 
 MAX_DOCS_PER_REPLY = 1
 
+# 一次检索最多扫多少行（两个库都小，全表过滤即可）
+_SEARCH_ROW_LIMIT = 500
+# 法律库每条命中最多带回的正文：3 个匹配段落、总计不超过 1500 字
+_LAW_EXCERPT_CHARS = 1500
+_LAW_EXCERPT_PARAGRAPHS = 3
+
 TOOL_LABELS = {
     "read_guide": "查阅指导文档",
     "search_cases": "检索案例库",
+    "search_laws": "检索法律库",
     "write_docx": "生成 Word 文档",
     "write_xlsx": "生成 Excel 表格",
     "write_pdf": "生成 PDF 文档",
     "send_bulk_message": "批量发送消息",
+    "ask_user": "向用户确认信息",
     "finish_task": "整理结论",
 }
 
@@ -83,6 +99,25 @@ CHAT_TOOLS: list[dict] = [
                     "limit": {"type": "integer", "description": "返回条数，默认 5，最多 8"},
                 },
                 "required": ["keyword"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_laws",
+            "description": (
+                "在法律法规库中检索条文（法律、行政法规、部门规章、地方政策）。\n"
+                "回答涉及法律依据、权利义务、处罚标准、法定时限时必须先检索，不要凭记忆引法条。\n"
+                "一次调用就返回命中条目及对应条文段落；keyword 留空可先列出库内全部条目。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "keyword": {"type": "string", "description": "关键词，多个词用空格分隔；留空则列目录"},
+                    "category": {"type": "string", "description": "可选种类，如 法律 / 行政法规 / 部门规章 / 地方政策"},
+                    "limit": {"type": "integer", "description": "返回条数，默认 5，最多 8"},
+                },
             },
         },
     },
@@ -176,6 +211,68 @@ CHAT_TOOLS: list[dict] = [
     {
         "type": "function",
         "function": {
+            "name": "ask_user",
+            "description": (
+                "关键信息缺失、且指导文档、法律库、案例库与使用人资料里都查不到时，向用户提一个问题卡片。\n"
+                "卡片可以包含 1-5 个问题，用户可以逐题作答或跳过，每题可以给 2-5 个选项，也可以自己填写。\n"
+                "调用后本轮立即结束，不要再输出正文；等待用户提交后会有新一轮消息。\n"
+                "能查到的不要问；能在回复里写成假设的不要问；同一轮只调用一次。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "intro": {
+                        "type": "string",
+                        "description": "卡片标题区的一句话，例如「为了给你更贴合的建议，先确认几件事」",
+                    },
+                    "questions": {
+                        "type": "array",
+                        "description": "要问的问题，最多 5 个，按重要性排序",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string", "description": "短编号，例如 q1"},
+                                "question": {"type": "string", "description": "一句话问题，不超过 40 字"},
+                                "why": {"type": "string", "description": "可选：为什么需要这个信息"},
+                                "options": {
+                                    "type": "array",
+                                    "description": "2-5 个选项，label 尽量短（不超过 12 字）",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "label": {"type": "string"},
+                                            "value": {
+                                                "type": "string",
+                                                "description": "回传给模型的值，缺省等于 label",
+                                            },
+                                        },
+                                        "required": ["label"],
+                                    },
+                                },
+                                "multiSelect": {
+                                    "type": "boolean",
+                                    "description": "是否允许多选，默认 false",
+                                },
+                                "allowCustom": {
+                                    "type": "boolean",
+                                    "description": "是否允许用户自己填写，默认 true",
+                                },
+                                "customHint": {
+                                    "type": "string",
+                                    "description": "填空框提示词，默认「其他情况，请补充…」",
+                                },
+                            },
+                            "required": ["question", "options"],
+                        },
+                    },
+                },
+                "required": ["questions"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "finish_task",
             "description": "本次工作完成、无需再调用其他工具时调用，给出给用户看的一句话结论。",
             "parameters": {
@@ -186,6 +283,125 @@ CHAT_TOOLS: list[dict] = [
         },
     },
 ]
+
+
+# ---------------------------------------------------------------- 资料库检索
+# 三个库的查询逻辑都写在这里，新增资料库照此增加一个 _search_xxx() 即可。
+
+
+def _keyword_hit(haystack: str, keyword: str) -> bool:
+    """关键词全部命中才算命中，多个词用空格分隔。"""
+    words = [word for word in str(keyword or "").split() if word]
+    return all(word in haystack for word in words)
+
+
+async def _search_cases(
+    conn: Any, keyword: str, category: str, limit: int
+) -> list[dict[str, Any]]:
+    rows = await fetch_all(
+        conn,
+        "SELECT payload FROM local_cases WHERE status='approved' LIMIT :limit",
+        {"limit": _SEARCH_ROW_LIMIT},
+    )
+    hits: list[dict[str, Any]] = []
+    for row in rows:
+        payload = json_load(row["payload"], {}) or {}
+        if category and payload.get("category") != category:
+            continue
+        haystack = " ".join(
+            str(payload.get(key) or "")
+            for key in ("title", "summary_background", "benefit", "category", "province", "city")
+        )
+        if not _keyword_hit(haystack, keyword):
+            continue
+        hits.append(
+            {
+                "id": payload.get("id"),
+                "title": payload.get("title"),
+                "category": payload.get("category"),
+                "region": " ".join(
+                    filter(
+                        None,
+                        [
+                            payload.get("province"),
+                            payload.get("city"),
+                            payload.get("district"),
+                        ],
+                    )
+                ),
+                "benefit": payload.get("benefit"),
+            }
+        )
+        if len(hits) >= limit:
+            break
+    return hits
+
+
+def _law_excerpt(content: str, keyword: str) -> str:
+    """优先返回命中关键词的段落，最多 3 段。"""
+    if not keyword:
+        return content[:_LAW_EXCERPT_CHARS]
+    words = [word for word in keyword.split() if word]
+    matched = [
+        paragraph.strip()
+        for paragraph in content.split("\n\n")
+        if paragraph.strip() and all(word in paragraph for word in words)
+    ]
+    if not matched:
+        return content[:_LAW_EXCERPT_CHARS]
+    return "\n\n".join(matched[:_LAW_EXCERPT_PARAGRAPHS])[:_LAW_EXCERPT_CHARS]
+
+
+async def _search_laws(
+    conn: Any, keyword: str, category: str, limit: int
+) -> list[dict[str, Any]]:
+    rows = await fetch_all(
+        conn,
+        "SELECT * FROM laws WHERE status='active' ORDER BY updated_at DESC LIMIT :limit",
+        {"limit": _SEARCH_ROW_LIMIT},
+    )
+    hits: list[dict[str, Any]] = []
+    for row in rows:
+        if category and row["category"] != category:
+            continue
+        haystack = " ".join(
+            [
+                row["name"],
+                row["category"],
+                row["doc_no"],
+                row["scope"],
+                row["keywords"],
+                row["content"],
+            ]
+        )
+        if not _keyword_hit(haystack, keyword):
+            continue
+        hits.append(
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "category": row["category"],
+                "doc_no": row["doc_no"],
+                "effective": row["effective"],
+                "scope": row["scope"],
+                "excerpt": _law_excerpt(row["content"], str(keyword or "")),
+            }
+        )
+        if len(hits) >= limit:
+            break
+    return hits
+
+
+async def _law_categories(conn: Any) -> list[str]:
+    rows = await fetch_all(
+        conn, "SELECT DISTINCT category FROM laws WHERE status='active' ORDER BY category"
+    )
+    return [row["category"] for row in rows]
+
+
+async def _law_total(conn: Any) -> int:
+    rows = await fetch_all(conn, "SELECT COUNT(*) AS total FROM laws WHERE status='active'")
+    return int(rows[0]["total"]) if rows else 0
 
 
 async def _make_document(
@@ -228,6 +444,48 @@ async def _make_document(
     }
 
 
+MAX_QUESTIONS_PER_CARD = 5
+MAX_OPTIONS_PER_QUESTION = 5
+
+
+def normalize_questions(args: dict[str, Any]) -> list[dict[str, Any]]:
+    """把模型给的 questions 规整成前端能直接渲染的结构（超限直接截断）。"""
+    raw = args.get("questions")
+    if not isinstance(raw, list):
+        return []
+    questions: list[dict[str, Any]] = []
+    for index, item in enumerate(raw[:MAX_QUESTIONS_PER_CARD]):
+        if not isinstance(item, dict):
+            continue
+        text = str(item.get("question") or "").strip()
+        if not text:
+            continue
+        options: list[dict[str, str]] = []
+        for option in (item.get("options") or [])[:MAX_OPTIONS_PER_QUESTION]:
+            if isinstance(option, dict):
+                label = str(option.get("label") or "").strip()[:24]
+                value = str(option.get("value") or label).strip()[:120]
+            else:
+                label = str(option).strip()[:24]
+                value = label
+            if label:
+                options.append({"label": label, "value": value})
+        if len(options) < 2:
+            continue
+        questions.append(
+            {
+                "id": str(item.get("id") or f"q{index + 1}")[:20],
+                "question": text[:80],
+                "why": str(item.get("why") or "").strip()[:60],
+                "options": options,
+                "multiSelect": bool(item.get("multiSelect")),
+                "allowCustom": item.get("allowCustom") is not False,
+                "customHint": str(item.get("customHint") or "其他情况，请补充…")[:40],
+            }
+        )
+    return questions
+
+
 async def run_tool(name: str, args: dict[str, Any], ctx: dict) -> dict:
     conn = ctx["conn"]
 
@@ -247,35 +505,29 @@ async def run_tool(name: str, args: dict[str, Any], ctx: dict) -> dict:
         keyword = str(args.get("keyword") or "").strip()
         category = str(args.get("category") or "").strip()
         limit = min(8, max(1, int(args.get("limit") or 5)))
-        rows = await fetch_all(
-            conn,
-            "SELECT payload FROM local_cases WHERE status='approved' LIMIT 400",
-        )
-        hits = []
-        for row in rows:
-            payload = json_load(row["payload"], {}) or {}
-            if category and payload.get("category") != category:
-                continue
-            haystack = " ".join(
-                str(payload.get(key) or "")
-                for key in ("title", "summary_background", "benefit", "category", "province", "city")
-            )
-            if keyword and not all(word in haystack for word in keyword.split()):
-                continue
-            hits.append(
-                {
-                    "id": payload.get("id"),
-                    "title": payload.get("title"),
-                    "category": payload.get("category"),
-                    "region": " ".join(
-                        filter(None, [payload.get("province"), payload.get("city"), payload.get("district")])
-                    ),
-                    "benefit": payload.get("benefit"),
-                }
-            )
-            if len(hits) >= limit:
-                break
+        hits = await _search_cases(conn, keyword, category, limit)
         return {"ok": True, "summary": f"找到 {len(hits)} 条案例", "payload": {"cases": hits}}
+
+    if name == "search_laws":
+        keyword = str(args.get("keyword") or "").strip()
+        category = str(args.get("category") or "").strip()
+        limit = min(8, max(1, int(args.get("limit") or 5)))
+        if await _law_total(conn) == 0:
+            return {
+                "ok": True,
+                "summary": "法律库暂无条目",
+                "payload": {
+                    "laws": [],
+                    "categories": [],
+                    "note": "法律库尚未收录内容，需向用户说明以最新文件为准。",
+                },
+            }
+        hits = await _search_laws(conn, keyword, category, limit)
+        return {
+            "ok": True,
+            "summary": f"找到 {len(hits)} 部法规",
+            "payload": {"laws": hits, "categories": await _law_categories(conn)},
+        }
 
     if name in ("write_docx", "write_xlsx", "write_pdf"):
         return await _make_document(name, args, ctx)
@@ -311,6 +563,30 @@ async def run_tool(name: str, args: dict[str, Any], ctx: dict) -> dict:
             "ok": True,
             "summary": f"{'待确认' if result['dry_run'] else '已发送'}：{result['total']} 人",
             "payload": {**result, "note": note},
+        }
+
+    if name == "ask_user":
+        if ctx.get("questions_asked"):
+            return {
+                "ok": False,
+                "payload": {
+                    "error": "本轮已经向用户提过问题了，请直接用现有信息作答，"
+                    "把缺失的信息写成明确的假设。"
+                },
+            }
+        questions = normalize_questions(args)
+        if not questions:
+            return {
+                "ok": False,
+                "payload": {
+                    "error": "questions 为空或格式不对：每题需要 question 和至少 2 个 options。"
+                },
+            }
+        ctx["questions_asked"] = questions
+        return {
+            "ok": True,
+            "summary": f"已向用户提出 {len(questions)} 个问题",
+            "payload": {"status": "awaiting_user", "questions": questions},
         }
 
     if name == "finish_task":

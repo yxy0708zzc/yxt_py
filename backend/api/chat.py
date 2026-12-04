@@ -33,6 +33,7 @@ from backend.core.security import current_user, validate_origin
 from backend.core.util import json_load, now_iso
 from backend.services import attachments as attachment_service
 from backend.services import conversations
+from backend.services import accounts
 
 logger = logging.getLogger("yxt.chat")
 router = APIRouter(prefix="/api/v1", tags=["chat"])
@@ -67,6 +68,22 @@ def _validate(body: dict[str, Any]) -> dict[str, Any]:
     if len(ids) != len(raw_ids):
         fail(400, "INVALID_ATTACHMENT", "附件编号不正确")
     result["attachment_ids"] = ids
+    # 用户对 ask_user 卡片的回答（只用于本次对话，不写回个人档案）
+    answers: list[dict[str, Any]] = []
+    for item in body.get("answers") or []:
+        if not isinstance(item, dict):
+            continue
+        question_id = str(item.get("questionId") or "").strip()[:40]
+        if not question_id:
+            continue
+        answers.append(
+            {
+                "questionId": question_id,
+                "value": str(item.get("value") or "").strip()[:500],
+                "kind": str(item.get("kind") or "option")[:20],
+            }
+        )
+    result["answers"] = answers[:10]
     return result
 
 
@@ -82,6 +99,7 @@ def _user_message(_input: dict, conversation_id: str, attachments: list[dict]) -
         "mode": _input["mode"],
         "attachmentIds": [item["attachment_id"] for item in attachments],
         "attachments": attachments,
+        "answers": _input.get("answers") or [],
     }
 
 
@@ -98,6 +116,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
         output = ""
         documents: list[dict] = []
         tool_calls: list[dict] = []
+        asked_questions: list[dict] = []
         assistant_saved = False
         try:
             async with db.connect() as conn:
@@ -135,10 +154,20 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     )
                     for record in bound:
                         row = await attachment_service.find(conn, user["id"], record["attachment_id"])
+                        text = attachment_service.extract_text(row) if row else ""
+                        images = (
+                            attachment_service.vision_images(row, has_text=bool(text)) if row else []
+                        )
                         excerpts.append(
                             {
                                 "filename": record["filename"],
-                                "text": attachment_service.extract_text(row) if row else "",
+                                "text": text,
+                                # 图片 / 扫描件 PDF 没有文字层时，压缩后交给视觉模型
+                                "images": images,
+                                # 扫描件总页数：用于告诉用户“只分析了前 N 页”
+                                "pagesTotal": attachment_service.pdf_total_pages(row)
+                                if row and images and not text and row["ext"] == "pdf"
+                                else 0,
                             }
                         )
 
@@ -147,6 +176,14 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     user["id"],
                     data["conversation_id"],
                     _user_message(data, data["conversation_id"], bound),
+                )
+
+                # 之前轮次上传过的附件：本轮没有重新上传也要能继续引用
+                prior_attachments = await attachment_service.collect_prior(
+                    conn,
+                    user["id"],
+                    data["conversation_id"],
+                    exclude_ids=data["attachment_ids"],
                 )
 
                 rows = await conversations.context_rows(
@@ -181,6 +218,8 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
 
                 async with scheduler.slot(user["id"]):
                     deadline = settings.yxt_generation_timeout_ms / 1000
+                    profile_data = await accounts.get_profile(conn, user["id"])
+                    vision_stats: dict[str, Any] = {}
                     stream = client.generate(
                         question=data["question"],
                         mode=data["mode"],
@@ -189,9 +228,12 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                         digest=digest_text,
                         user_label=user_label_of(user),
                         attachments=excerpts,
+                        prior=prior_attachments,
                         tools=ai_tools.CHAT_TOOLS,
                         run_tool=run_tool,
                         signal=None,
+                        profile=profile_data,
+                        stats=vision_stats,
                     )
                     async with asyncio.timeout(deadline):
                         async for chunk in stream:
@@ -219,11 +261,34 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                     record["summary"] = str(chunk["summary"])
                                 tool_calls.append(record)
                                 yield frame({"type": "tool", **record})
+                                if name == "ask_user" and chunk.get("status") == "start":
+                                    args = chunk.get("args") or {}
+                                    asked_questions = ai_tools.normalize_questions(
+                                        args if isinstance(args, dict) else {}
+                                    )
+                                    if asked_questions:
+                                        intro = args.get("intro") if isinstance(args, dict) else ""
+                                        yield frame(
+                                            {
+                                                "type": "question",
+                                                "id": f"ask-{data['assistant_message_id']}",
+                                                "intro": str(intro or "").strip()[:80],
+                                                "questions": asked_questions,
+                                            }
+                                        )
                             elif kind == "document" and chunk.get("document"):
                                 documents.append(chunk["document"])
                                 yield frame({"type": "document", "document": chunk["document"]})
 
                 stamp = now_iso()
+                vision_out = (
+                    {"vision": vision_stats}
+                    if any(
+                        vision_stats.get(key)
+                        for key in ("imagesUsed", "imagesSkipped", "pdfPagesUsed")
+                    )
+                    else {}
+                )
                 assistant = {
                     "id": data["assistant_message_id"],
                     "role": "assistant",
@@ -234,13 +299,15 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     "mode": data["mode"],
                     "documents": documents,
                     "tools": tool_calls,
+                    **vision_out,
+                    **({"questions": asked_questions} if asked_questions else {}),
                 }
                 await conversations.save_message(conn, user["id"], data["conversation_id"], assistant)
                 await conversations.save_conversation(
                     conn, user["id"], {**conversation, "updatedAt": stamp}
                 )
                 assistant_saved = True
-                yield frame({"type": "done"})
+                yield frame({"type": "done", **vision_out})
         except ApiError as error:
             if error.status == 499:
                 return

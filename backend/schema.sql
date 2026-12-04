@@ -174,8 +174,22 @@ CREATE TABLE IF NOT EXISTS chat_documents (
   KEY chat_documents_conv (conversation_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- ---------- 案例 ----------
+-- ---------- 案例大库：只由 ops/import_cases.py 写入，供 AI 与案例库页面读取 ----------
 CREATE TABLE IF NOT EXISTS local_cases (
+  id         VARCHAR(36)  NOT NULL,
+  user_id    VARCHAR(36)  NOT NULL DEFAULT '',
+  payload    JSON         NOT NULL,
+  source     VARCHAR(200) NOT NULL DEFAULT '',
+  status     VARCHAR(20)  NOT NULL DEFAULT 'approved',
+  created_at VARCHAR(32)  NOT NULL,
+  updated_at VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (id),
+  KEY local_cases_status (status),
+  KEY local_cases_source (source)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------- 上传库：用户提交的案例，不进 AI，只在「我的案例」里可见 ----------
+CREATE TABLE IF NOT EXISTS user_cases (
   id         VARCHAR(36) NOT NULL,
   user_id    VARCHAR(36) NOT NULL,
   payload    JSON        NOT NULL,
@@ -183,8 +197,26 @@ CREATE TABLE IF NOT EXISTS local_cases (
   created_at VARCHAR(32) NOT NULL,
   updated_at VARCHAR(32) NOT NULL,
   PRIMARY KEY (id),
-  KEY local_cases_user (user_id),
-  KEY local_cases_status (status)
+  KEY user_cases_user (user_id, updated_at),
+  KEY user_cases_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------- 法律库：法规原文与条文，供 search_laws / read_law 读取 ----------
+CREATE TABLE IF NOT EXISTS laws (
+  id         VARCHAR(64)  NOT NULL,
+  name       VARCHAR(200) NOT NULL,
+  category   VARCHAR(40)  NOT NULL DEFAULT '未分类',
+  doc_no     VARCHAR(100) NOT NULL DEFAULT '',
+  effective  VARCHAR(32)  NOT NULL DEFAULT '',
+  scope      VARCHAR(100) NOT NULL DEFAULT '',
+  keywords   VARCHAR(300) NOT NULL DEFAULT '',
+  content    MEDIUMTEXT   NOT NULL,
+  status     VARCHAR(20)  NOT NULL DEFAULT 'active',
+  created_at VARCHAR(32)  NOT NULL,
+  updated_at VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (id),
+  KEY laws_category (category),
+  KEY laws_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- 申请 / 资质 / 联系 / 点亮 ----------

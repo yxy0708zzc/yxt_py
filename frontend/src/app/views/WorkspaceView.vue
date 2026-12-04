@@ -546,10 +546,14 @@ onBeforeUnmount(() => window.removeEventListener('click', closePanels))
   min-width: 0;
   height: 100%;
   overflow: auto;
+  /* 始终预留滚动条宽度，展开折叠内容时页面不会左右跳动 */
+  scrollbar-gutter: stable;
   --header-height: 0px;
 }
 .workspace-body--chat {
   overflow: hidden;
+  /* 对话页自身排版，不需要为滚动条预留宽度 */
+  scrollbar-gutter: auto;
 }
 /* 对话页在���作区内按容器高度铺满，避免底部被顶栏挤掉 */
 .workspace-body--chat :deep(.chat-page),

@@ -115,6 +115,21 @@ async def set_password(conn: AsyncConnection, user_id: str, password: str) -> No
 
 PROFILE_FIELDS = ("name", "phone", "email", "role", "region", "dataLevel")
 
+# 社区档案：全部选填，有值才注入提示词
+COMMUNITY_FIELDS = (
+    "name",
+    "type",
+    "population",
+    "households",
+    "elderlyRatio",
+    "focusGroups",
+    "units",
+    "mechanisms",
+    "frequentIssues",
+    "resources",
+    "note",
+)
+
 
 async def get_profile(conn: AsyncConnection, user_id: str) -> dict:
     row = await fetch_one(
@@ -124,7 +139,18 @@ async def get_profile(conn: AsyncConnection, user_id: str) -> dict:
 
 
 async def save_profile(conn: AsyncConnection, user_id: str, payload: Any) -> dict:
-    data = {key: str((payload or {}).get(key, "") or "")[:120] for key in PROFILE_FIELDS}
+    source = payload or {}
+    data = {key: str(source.get(key, "") or "")[:120] for key in PROFILE_FIELDS}
+    community = source.get("community")
+    if isinstance(community, dict):
+        data["community"] = {
+            key: str(community.get(key, "") or "")[:300] for key in COMMUNITY_FIELDS
+        }
+    else:
+        # 本次没传社区档案就保留库里原有的，避免被整体覆盖成空
+        existing = await get_profile(conn, user_id)
+        if isinstance(existing.get("community"), dict):
+            data["community"] = existing["community"]
     await execute(
         conn,
         "INSERT INTO user_profiles(user_id,payload,updated_at) VALUES(:id,:json,:now) "

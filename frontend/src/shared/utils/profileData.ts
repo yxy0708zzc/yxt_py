@@ -10,6 +10,53 @@ export interface ProfileDetails {
   role: string
   region: string
   dataLevel: string
+  /** 社区档案：全部选填，有值才会注入到对话提示词 */
+  community: CommunityProfile
+}
+
+/** 社区档案字段（与后端 accounts.COMMUNITY_FIELDS 一致） */
+export interface CommunityProfile {
+  name: string
+  type: string
+  population: string
+  households: string
+  elderlyRatio: string
+  focusGroups: string
+  units: string
+  mechanisms: string
+  frequentIssues: string
+  resources: string
+  note: string
+}
+
+export const COMMUNITY_FIELD_LABELS: { key: keyof CommunityProfile; label: string; placeholder: string }[] = [
+  { key: 'name', label: '社区/村名称', placeholder: '例如：幸福里社区' },
+  { key: 'type', label: '社区类型', placeholder: '城市社区 / 行政村 / 老旧小区…' },
+  { key: 'population', label: '常住人口', placeholder: '例如：3200 人' },
+  { key: 'households', label: '户数', placeholder: '例如：1100 户' },
+  { key: 'elderlyRatio', label: '老年人口占比', placeholder: '例如：28%' },
+  { key: 'focusGroups', label: '重点群体', placeholder: '例如：独居老人、困境儿童' },
+  { key: 'units', label: '辖区单位', placeholder: '例如：物业、学校、社区卫生服务站' },
+  { key: 'mechanisms', label: '现有议事机制', placeholder: '例如：居民议事会、楼栋长、业委会' },
+  { key: 'frequentIssues', label: '高频问题', placeholder: '例如：停车、物业费、噪音' },
+  { key: 'resources', label: '可调动资源', placeholder: '例如：党员志愿队 30 人、共建单位 2 家' },
+  { key: 'note', label: '补充说明', placeholder: '其他会反复用到的情况' },
+]
+
+export function emptyCommunityProfile(): CommunityProfile {
+  return {
+    name: '',
+    type: '',
+    population: '',
+    households: '',
+    elderlyRatio: '',
+    focusGroups: '',
+    units: '',
+    mechanisms: '',
+    frequentIssues: '',
+    resources: '',
+    note: '',
+  }
 }
 
 export interface NotificationAttachment {
@@ -39,6 +86,7 @@ export const DEFAULT_PROFILE_DETAILS: ProfileDetails = {
   role: '社区网格员',
   region: '北京市 · 朝阳区',
   dataLevel: '内部',
+  community: emptyCommunityProfile(),
 }
 
 export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
@@ -118,8 +166,15 @@ export function readProfileDetails(): ProfileDetails {
           role: user?.role === 'admin' ? '管理员' : '演示用户',
           region: '',
           dataLevel: '内部',
+          community: emptyCommunityProfile(),
         }
-  return { ...defaults, ...readJson<Partial<ProfileDetails>>(PROFILE_KEY, {}), ...user?.profile }
+  const stored = readJson<Partial<ProfileDetails>>(PROFILE_KEY, {})
+  return {
+    ...defaults,
+    ...stored,
+    ...user?.profile,
+    community: { ...emptyCommunityProfile(), ...(stored.community ?? {}) },
+  }
 }
 
 export function saveProfileDetails(profile: ProfileDetails) {

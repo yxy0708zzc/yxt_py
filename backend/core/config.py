@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     yxt_ai_base_url: str = "https://api.deepseek.com/v1"
     yxt_ai_api_key: str = ""
     yxt_ai_model: str = "deepseek-flash"
-    yxt_ai_max_tokens: int = 4096
+    yxt_ai_max_tokens: int = 8192
     yxt_ai_timeout_ms: int = 120000
     yxt_ai_temperature: float = 0.7
 
@@ -43,7 +43,6 @@ class Settings(BaseSettings):
     yxt_chat_queue_limit: int = 15
     yxt_queue_timeout_ms: int = 20000
     yxt_generation_timeout_ms: int = 300000
-    yxt_daily_token_limit: int = 50000
 
     # ---------- 会话 ----------
     yxt_session_days: int = 7

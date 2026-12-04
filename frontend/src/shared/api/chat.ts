@@ -1,4 +1,11 @@
-import type { ChatDocument, ChatMode, ChatToolCall } from '../types/chat'
+import type {
+  ChatAnswer,
+  ChatDocument,
+  ChatMode,
+  ChatQuestionCard,
+  ChatToolCall,
+  ChatVisionStats,
+} from '../types/chat'
 import { appPath } from '../utils/appPath'
 import { randomId } from '../utils/randomId'
 import { useAuthStore } from '../stores/auth'
@@ -77,6 +84,12 @@ export interface AskAgentOptions {
   onDocument?: (document: ChatDocument) => void
   /** 工具调用开始 / 结束 */
   onTool?: (tool: ChatToolCall) => void
+  /** 模型通过 ask_user 向用户提问（一张卡片，可含多题） */
+  onQuestion?: (card: ChatQuestionCard) => void
+  /** 本轮视觉附件统计（哪些图/页真正送进了模型） */
+  onVision?: (stats: ChatVisionStats) => void
+  /** 用户对上一轮问题卡片的回答，随本次请求一起回传 */
+  answers?: ChatAnswer[]
 }
 
 export async function askAgent(options: AskAgentOptions): Promise<string> {
@@ -110,6 +123,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         question: options.question,
         location: options.location,
         attachment_ids: options.attachmentIds || [],
+        answers: options.answers || [],
       }),
     })
     if (!response.ok) throw await readErrorResponse(response)
@@ -123,6 +137,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
       output = '',
       completed = false
     const documents: ChatDocument[] = []
+    let questionCard: ChatQuestionCard | null = null
     const consume = (frame: string) => {
       const data = frame
         .split(/\r?\n/)
@@ -140,6 +155,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         label?: string
         status?: string
         summary?: string
+        vision?: ChatVisionStats
       }
       if (event.type === 'progress' && typeof event.message === 'string') {
         options.onProgress?.(event.message)
@@ -161,6 +177,12 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         })
         return
       }
+      if (event.type === 'question' && Array.isArray((event as { questions?: unknown }).questions)) {
+        const card = event as unknown as ChatQuestionCard
+        questionCard = { id: card.id, intro: card.intro || '', questions: card.questions }
+        options.onQuestion?.(questionCard)
+        return
+      }
       if (event.type === 'error') {
         const code = typeof event.code === 'string' ? event.code : undefined
         const kind = classifyError(code)
@@ -172,7 +194,11 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
           { code },
         )
       }
-      if (event.type === 'done') completed = true
+      if (event.type === 'done') {
+        completed = true
+        if (event.vision && typeof event.vision.imagesUsed === 'number')
+          options.onVision?.({ ...event.vision })
+      }
       if (event.type === 'delta' && typeof event.delta === 'string') {
         output += event.delta
         if (output.length > 64_000)
@@ -193,7 +219,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
       if (buffer.length > 64_000)
         throw new ChatRequestError('service', '服务暂时不可用，请稍后重试。')
     }
-    if (!completed || (!output.trim() && !documents.length))
+    if (!completed || (!output.trim() && !documents.length && !questionCard))
       throw new ChatRequestError('service', '服务暂时不可用，请稍后重试。')
     return output
   } catch (error) {

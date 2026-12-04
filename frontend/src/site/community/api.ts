@@ -206,9 +206,14 @@ function readExtraLights() {
   return serverLights
 }
 async function loadServerLights() {
-  serverLights = new Set(
-    (await localAuthRequest<{ communityIds: string[] }>('community/lights')).communityIds,
-  )
+  // 社区数据本身是前端展示数据；后端暂未提供点亮接口时按"没有点亮记录"处理，
+  // 不能让 404 把整张地图带崩（后端目前还没有 community/lights）。
+  try {
+    const result = await localAuthRequest<{ communityIds: string[] }>('community/lights')
+    serverLights = new Set(result.communityIds ?? [])
+  } catch {
+    serverLights = new Set()
+  }
 }
 async function localCommunityRequest<T>(path: string, body?: unknown) {
   try {
@@ -334,7 +339,24 @@ export function createMockCommunityApi({ getToken }: { getToken: () => string })
     },
     me: async (signal?: AbortSignal) => {
       if (!getToken()) throw new ApiError(401, '请先登录后再点亮社区')
-      return mockDelay(await localCommunityRequest<Me>('community/me'), signal)
+      try {
+        return mockDelay(await localCommunityRequest<Me>('community/me'), signal)
+      } catch (error) {
+        // 后端还没有点亮相关接口，不能让它把社区页带崩
+        if (error instanceof ApiError && error.status === 404) {
+          return mockDelay(
+            {
+              communityId: null,
+              communityName: null,
+              regionName: null,
+              verified: false,
+              lit: false,
+            },
+            signal,
+          )
+        }
+        throw error
+      }
     },
     light: async () => {
       if (!getToken()) throw new ApiError(401, '请先登录后再点亮社区')

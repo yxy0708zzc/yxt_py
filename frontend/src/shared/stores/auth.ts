@@ -30,10 +30,21 @@ export const useAuthStore = defineStore('auth', () => {
   async function initialize() {
     if (ready.value) return
     const revision = sessionRevision
-    initialization ??= localAuthRequest<{ user: AuthUser | null }>('me')
-      .then((result) => {
-        if (revision === sessionRevision) persist(result.user)
-      })
+    const fetchMe = () => localAuthRequest<{ user: AuthUser | null }>('me')
+    initialization ??= (async () => {
+      let result: { user: AuthUser | null }
+      try {
+        result = await fetchMe()
+      } catch (error) {
+        if (revision !== sessionRevision) throw error
+        if (error instanceof LocalAuthError && [401, 403].includes(error.status)) throw error
+        // 后端重启、瞬时网络故障：等 1.2 秒重试一次，避免首屏直接跳「页面繁忙」
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+        if (revision !== sessionRevision) throw error
+        result = await fetchMe()
+      }
+      if (revision === sessionRevision) persist(result.user)
+    })()
       .catch((error) => {
         if (revision !== sessionRevision) return
         if (error instanceof LocalAuthError && [401, 403].includes(error.status)) persist(null)

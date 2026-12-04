@@ -26,7 +26,7 @@
       "
     >
       <img
-        src="/src/assets/figma/offline-mascot.png"
+        src="/offline-mascot.png"
         alt="粉色亿心通吉祥物"
         style="width: 220px; max-width: 75%"
       />
@@ -71,22 +71,30 @@
         const hide = () => {
           panel.style.display = 'none'
         }
+        // 脚本/资源加载失败时不要立刻盖住已渲染的页面：先给 2 秒重试窗口，仍为空才显示
+        const showIfStillEmpty = () => {
+          if (!empty()) return
+          setTimeout(() => {
+            if (empty()) show()
+          }, 2000)
+        }
         let emptySince = Date.now()
         setInterval(() => {
           if (!empty()) {
             emptySince = Date.now()
             hide()
-          } else if (Date.now() - emptySince > 12000) show()
+          } else if (Date.now() - emptySince > 20000) show()
         }, 2000)
         window.addEventListener(
           'error',
           (event) => {
-            if (event.target instanceof HTMLScriptElement || empty()) show()
+            if (event.target instanceof HTMLScriptElement) showIfStillEmpty()
+            else if (empty()) showIfStillEmpty()
           },
           true,
         )
         window.addEventListener('unhandledrejection', () => {
-          if (empty()) show()
+          if (empty()) showIfStillEmpty()
         })
       })()
     </script>

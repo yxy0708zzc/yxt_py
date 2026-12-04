@@ -88,6 +88,9 @@ class AIClient:
         tools: list[dict],
         run_tool: RunTool,
         signal: Any,
+        profile: dict | None = None,
+        prior: list[dict] | None = None,
+        stats: dict | None = None,
     ) -> AsyncIterator[Any]:
         self.ensure_configured()
         messages = build_messages(
@@ -98,6 +101,9 @@ class AIClient:
             digest=digest,
             user_label=user_label,
             attachments=attachments,
+            profile=profile,
+            prior_attachments=prior,
+            stats=stats,
         )
         emitted = 0
         use_tools = bool(tools)
@@ -202,7 +208,7 @@ class AIClient:
                         }
                     )
                     continue
-                yield {"type": "tool", "name": call["name"], "status": "start"}
+                yield {"type": "tool", "name": call["name"], "status": "start", "args": args}
                 try:
                     outcome = await run_tool(call["name"], args)
                 except ApiError as error:
@@ -217,6 +223,9 @@ class AIClient:
                 }
                 if outcome.get("document"):
                     yield {"type": "document", "document": outcome["document"]}
+                if call["name"] == "ask_user":
+                    # 问题已交给前端渲染，本轮到此结束，避免模型自问自答
+                    return
                 if call["name"] == "finish_task":
                     finished = True
                     summary = str(args.get("summary") or "").strip()

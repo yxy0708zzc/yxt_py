@@ -59,19 +59,23 @@ import planIcon from '../../assets/figma/chat-mode-plan.svg'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
 import {
+  type ChatAnswer,
   type ChatAttachment,
   type ChatConversation,
   type ChatDocument,
   type ChatMessage,
   type ChatMode,
   type ChatProject,
+  type ChatQuestionCard,
   type ChatToolCall,
+  type ChatVisionStats,
   type PlanCustomization,
 } from '../../types/chat'
 import { appPath } from '../../utils/appPath'
 import { formatPlanCustomization } from '../../utils/planCustomization'
 import CustomPlanDrawer from './CustomPlanDrawer.vue'
 import MarkdownMessage from './MarkdownMessage.vue'
+import QuestionCard from './QuestionCard.vue'
 import { useSpeechInput } from './useSpeechInput'
 import { useSpeechOutput } from './useSpeechOutput'
 import { takeSpeechSentences } from '../../utils/speechText'
@@ -815,28 +819,34 @@ async function runAssistant(
   progressMessage.value = '正在检查问题并准备回答…'
 
   try {
+    const assistantIndex = conversation.messages.findIndex(
+      (message) => message.id === assistantMessage.id,
+    )
+    const previousUserMessage =
+      conversation.messages
+        .slice(0, assistantIndex < 0 ? undefined : assistantIndex)
+        .reverse()
+        .find((message) => message.role === 'user') ?? null
     const content = await askAgent({
       mode: conversation.mode,
       question,
       sessionId: conversation.sessionId,
       conversationId: conversation.id,
-      userMessageId:
-        conversation.messages
-          .slice(
-            0,
-            conversation.messages.findIndex((message) => message.id === assistantMessage.id),
-          )
-          .reverse()
-          .find((message) => message.role === 'user')?.id || randomId('message'),
+      userMessageId: previousUserMessage?.id || randomId('message'),
       assistantMessageId: assistantMessage.id,
       location: location || defaultPlanLocation.value || undefined,
-      attachmentIds: conversation.messages
-        .slice(0, conversation.messages.findIndex((message) => message.id === assistantMessage.id))
-        .reverse()
-        .find((message) => message.role === 'user')?.attachmentIds || [],
+      attachmentIds: previousUserMessage?.attachmentIds || [],
+      answers: previousUserMessage?.answers || [],
       signal: controller.signal,
       onProgress(nextProgress) {
         progressMessage.value = nextProgress
+      },
+      onQuestion(card: ChatQuestionCard) {
+        chatStore.updateMessage(conversation.id, assistantMessage.id, { questions: card })
+        scrollToBottom(false, conversation.id)
+      },
+      onVision(stats: ChatVisionStats) {
+        chatStore.updateMessage(conversation.id, assistantMessage.id, { vision: stats })
       },
       onDocument(document) {
         const current = activeConversation.value?.messages.find(
@@ -893,8 +903,11 @@ async function runAssistant(
       })
       return
     }
+    const storedMessage = activeConversation.value?.messages.find(
+      (message) => message.id === assistantMessage.id,
+    )
     chatStore.updateMessage(conversation.id, assistantMessage.id, {
-      content: content || '暂未收到回复，请稍后重试。',
+      content: content || (storedMessage?.questions ? '' : '暂未收到回复，请稍后重试。'),
       status: 'done',
     })
     if (content && activeConversation.value?.id === conversation.id) {
@@ -942,8 +955,60 @@ async function runAssistant(
   }
 }
 
-async function sendQuestion(value?: string, options?: { location?: string; title?: string }) {
-  if (speech.listening.value) speech.cancel()
+/** 问题卡片之后是否已有用户回答（决定卡片是否只读） */
+function answerMessageOf(questionMessage: ChatMessage): ChatMessage | undefined {
+  const messages = activeConversation.value?.messages ?? []
+  const start = messages.findIndex((message) => message.id === questionMessage.id)
+  if (start < 0) return undefined
+  return messages
+    .slice(start + 1)
+    .find((message) => message.role === 'user' && Boolean(message.answers?.length))
+}
+
+/** 图片 / 扫描件超出上限时的提示文案；没超就返回空串不显示 */
+function visionNotice(message: ChatMessage): string {
+  const stats = message.vision
+  if (!stats) return ''
+  const parts: string[] = []
+  if (stats.imagesSkipped > 0)
+    parts.push(
+      `附件图片较多，本轮已分析 ${stats.imagesUsed} 张，另有 ${stats.imagesSkipped} 张未参与识别（单轮上限 5 张）`,
+    )
+  if (stats.pdfPagesTotal > 0 && stats.pdfPagesUsed < stats.pdfPagesTotal)
+    parts.push(
+      `扫描件共 ${stats.pdfPagesTotal} 页，本次只分析了前 ${stats.pdfPagesUsed} 页，后面的页面没有看到`,
+    )
+  return parts.join('；')
+}
+
+/** 提交问题卡片的回答：拼成一条用户消息，继续同一话题 */
+async function submitAnswers(questionMessage: ChatMessage, answers: ChatAnswer[]) {
+  const card = questionMessage.questions
+  const conversation = activeConversation.value
+  if (!card || !conversation || isResponding.value) return
+  const lines = card.questions.map((question, index) => {
+    const answer = answers.find((item) => item.questionId === question.id)
+    const value = answer && answer.kind !== 'skipped' ? answer.value : '已跳过'
+    return `${index + 1}. ${question.question}：${value}`
+  })
+  const text = `我的补充：\n${lines.join('\n')}`
+  chatStore.addMessage(conversation.id, {
+    role: 'user',
+    content: text,
+    mode: conversation.mode,
+    answers,
+    status: 'done',
+  })
+  const assistantMessage = chatStore.addMessage(conversation.id, {
+    role: 'assistant',
+    content: '',
+    status: 'sending',
+  })
+  scrollToBottom(true)
+  await runAssistant(conversation, text, assistantMessage)
+}
+
+async function sendQuestion(value?: string, options?: { location?: string; title?: string }) {  if (speech.listening.value) speech.cancel()
   // 工作区允许未登录浏览，但对话接口需要会话；直接引导登录，避免回一个 401
   if (!auth.isLoggedIn) {
     void router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -1683,6 +1748,15 @@ onBeforeUnmount(() => {
             </p>
             <MarkdownMessage v-else-if="message.role === 'assistant'" :source="message.content" />
             <p v-else>{{ message.content }}</p>
+            <QuestionCard
+              v-if="message.questions"
+              :card="message.questions"
+              :answers="answerMessageOf(message)?.answers"
+              :readonly="Boolean(answerMessageOf(message))"
+              :disabled="isResponding"
+              @submit="(answers) => submitAnswers(message, answers)"
+            />
+            <p v-if="visionNotice(message)" class="vision-notice">{{ visionNotice(message) }}</p>
             <div v-if="message.role === 'user' && message.attachmentDetails?.length" class="sent-attachments">
               <span v-for="attachment in message.attachmentDetails" :key="attachment.id" class="sent-attachment">
                 <FileUp :size="14" />{{ attachment.filename }}（{{ Math.ceil(attachment.size / 1024) }} KB）
@@ -1791,7 +1865,7 @@ onBeforeUnmount(() => {
               class="chat-file-input"
               type="file"
               multiple
-              accept=".txt,.md,.doc,.docx,.pdf,.csv,.xls,.xlsx"
+              accept=".txt,.md,.docx,.pdf,.csv,.xlsx,.png,.jpg,.jpeg,.webp"
               aria-label="选择聊天附件"
               @change="selectAttachments"
             />
@@ -3611,6 +3685,12 @@ button {
 }
 .attachment-button:hover { background: var(--chat-soft-red); }
 .attachment-button:disabled { cursor: not-allowed; opacity: 0.45; }
+.vision-notice {
+  margin: 8px 0 0;
+  color: #8a7d82;
+  font-size: 12px;
+  line-height: 1.6;
+}
 .sent-attachments {
   display: flex;
   flex-wrap: wrap;

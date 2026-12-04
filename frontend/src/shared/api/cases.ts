@@ -1,8 +1,8 @@
 // 案例库 API 客户端
-// 契约：shared/contracts/cases.md
-// 双提供者：
-//   - mock：读 frontend/src/mock/ 副本（npm run dev 零后端可跑；q=__error__ 模拟失败态）
-//   - http：VITE_CASES_API_BASE 非空时启用，指向真实后端（如 /api 或 http://localhost:8501/api）
+// 数据源固定为后端两个库：
+//   - 大库 local_cases：只由 ops/import_cases.py 导入，公开列表与详情只读它；
+//   - 上传库 user_cases：用户提交的案例，只在「我的案例」里可见，不参与 AI。
+// 前端不再内置演示案例（原 mock 数据已移除）。
 import type {
   AuthUser,
   CaseCategoryCount,
@@ -137,6 +137,7 @@ type MockCase = CaseDetail & { status: CaseStatus }
 const LATENCY_MS = 220
 const ERROR_KEYWORD = '__error__'
 
+/** 前端展示用的手动维护数据（src/mock/cases.mock.json），与后端两个库合并展示 */
 function cloneCases(): MockCase[] {
   return (mockData.cases as unknown as MockCase[]).map((c) => ({ ...c, tags: [...c.tags] }))
 }
@@ -200,7 +201,7 @@ function paginate<T>(items: T[], page: number, pageSize: number): PagedResult<T>
 }
 
 function createMockCasesApi(): CasesApi {
-  // 会话内可变副本：上传/编辑/审核在页面刷新前生效
+  // 前端手动维护的演示数据 + 后端两个库（大库 / 上传库）合并展示
   const cases = cloneCases()
   const localIds = new Set<string>()
   async function loadLocalCases() {
@@ -213,7 +214,9 @@ function createMockCasesApi(): CasesApi {
       if (getLocalUser()?.id !== owner) throw new ApiError(409, '账户已切换，请重试')
       for (let index = cases.length - 1; index >= 0; index--) if (localIds.has(cases[index]!.id)) cases.splice(index, 1)
       localIds.clear()
-      for (const item of [...published.cases, ...mine.cases]) {
+      // 上传库的条目没有 uploader_id，补上当前账户，供「我的案例」与详情鉴权使用
+      const rows = [...published.cases, ...mine.cases.map((item) => ({ ...item, uploader_id: owner }))]
+      for (const item of rows) {
         const index = cases.findIndex((c) => c.id === item.id)
         if (index >= 0) cases[index] = item
         else cases.unshift(item)
@@ -295,13 +298,12 @@ function createMockCasesApi(): CasesApi {
 
     createCase: async (payload) => {
       requireUser()
-      if (getLocalUser()) {
-        const result = await localAuthRequest<{ data: MockCase }>('cases/create', { payload })
-        cases.unshift(result.data)
-        localIds.add(result.data.id)
-        return { id: result.data.id, status: result.data.status }
+      if (!getLocalUser()) {
+        throw new ApiError(403, '请使用真实本地账户登录，并由管理员完成资质核验')
       }
-      throw new ApiError(403, '请使用真实本地账户登录，并由管理员完成资质核验')
+      const result = await localAuthRequest<{ id: string; status: CaseStatus }>('cases', payload)
+      await loadLocalCases()
+      return result
     },
 
     listMyCases: async (status, page, pageSize) => {
@@ -330,15 +332,16 @@ function createMockCasesApi(): CasesApi {
 
     updateMyCase: async (id, payload) => {
       requireUser()
-      if (getLocalUser()) {
-        const result = await localAuthRequest<{ data: MockCase }>('cases/update', { id, payload })
-        const index = cases.findIndex((c) => c.id === id)
-        if (index >= 0) cases[index] = result.data
-        else cases.unshift(result.data)
-        localIds.add(result.data.id)
-        return { id: result.data.id, status: result.data.status }
+      if (!getLocalUser()) {
+        throw new ApiError(403, '请由管理员完成本地账户资质核验')
       }
-      throw new ApiError(403, '请由管理员完成本地账户资质核验')
+      // 后端同一个入口：body 带 id 即更新，提交后重新进入待审核
+      const result = await localAuthRequest<{ id: string; status: CaseStatus }>('cases', {
+        id,
+        ...payload,
+      })
+      await loadLocalCases()
+      return result
     },
   }
 }

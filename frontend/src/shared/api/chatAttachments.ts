@@ -1,12 +1,13 @@
 import { appPath } from '../utils/appPath'
 import type { ChatAttachment } from '../types/chat'
 
-const EXTENSIONS = ['txt', 'md', 'doc', 'docx', 'pdf', 'csv', 'xls', 'xlsx']
+const EXTENSIONS = ['txt', 'md', 'docx', 'pdf', 'csv', 'xlsx', 'png', 'jpg', 'jpeg', 'webp']
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 
 export function validateChatFile(file: File): string | null {
   const extension = file.name.split('.').pop()?.toLowerCase() || ''
-  if (!EXTENSIONS.includes(extension)) return '仅支持 txt、md、doc、docx、pdf、csv、xls、xlsx 格式。'
+  if (!EXTENSIONS.includes(extension))
+    return '仅支持 txt、md、docx、pdf、csv、xlsx、png、jpg、webp 格式。'
   if (!file.size) return '不能上传空文件。'
   if (file.size > MAX_FILE_BYTES) return '单个附件不能超过 10 MB。'
   return null

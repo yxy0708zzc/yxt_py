@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import {
-  BellRing,
-  Building2,
   ChevronRight,
-  FilePlus2,
   Files,
   FolderOpen,
   KeyRound,
@@ -18,7 +15,7 @@ import PasswordSettings from '../../shared/components/account/PasswordSettings.v
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
 import { useAuthStore } from '../../shared/stores/auth'
-import { readProfileDetails, saveProfileDetails, type ProfileDetails } from '../../shared/utils/profileData'
+import { readProfileDetails, saveProfileDetails, COMMUNITY_FIELD_LABELS, type ProfileDetails } from '../../shared/utils/profileData'
 import { discardPageDraft, usePageDraft } from '../../shared/utils/pageDraft'
 import { qualificationDestination } from '../../shared/utils/navigationFlow'
 
@@ -48,9 +45,9 @@ const section = ref<'cases' | 'documents' | 'profile' | 'password'>(
     ? 'password'
     : route.query.tab === 'documents'
       ? 'documents'
-      : route.query.tab === 'info'
-        ? 'profile'
-        : 'cases',
+      : route.query.tab === 'cases'
+        ? 'cases'
+        : 'profile',
 )
 
 // 我的文档：文档属于某一次对话，按「对话 → 文档」二级目录展示
@@ -137,16 +134,22 @@ watch(
         ? 'password'
         : tab === 'documents'
           ? 'documents'
-          : tab === 'info'
-            ? 'profile'
-            : 'cases'
+          : tab === 'cases'
+            ? 'cases'
+            : 'profile'
     if (next !== section.value) openSection(next)
   },
 )
 
 const profile = reactive<ProfileDetails>(readProfileDetails())
-const profileDraft = usePageDraft('profile', () => ({ ...profile }))
+const profileDraft = usePageDraft('profile', () => ({
+  ...profile,
+  community: { ...profile.community },
+}))
+const communityFields = COMMUNITY_FIELD_LABELS
 const editDraft = profileDraft.form
+// 旧草稿里可能没有社区档案字段，补一份空结构避免模板报错
+if (!editDraft.community) editDraft.community = { ...profile.community }
 const saving = ref(false)
 const saved = ref(false)
 const profileError = ref('')
@@ -184,14 +187,8 @@ onMounted(async () => {
   }
 })
 
-const links = [
-  { to: '/workspace/messages', label: '消息', icon: BellRing },
-  { to: '/workspace/organization', label: '组织架构', icon: Building2 },
-  { to: '/cases/upload', label: '新建案例', icon: FilePlus2 },
-]
-
 function resetDraft() {
-  profileDraft.replace({ ...profile }, true)
+  profileDraft.replace({ ...profile, community: { ...profile.community } }, true)
   saved.value = false
 }
 
@@ -205,11 +202,11 @@ async function saveProfile() {
     )
     await localAuthRequest('profile', { ...editDraft, ownerId: auth.user?.id })
     if (identityChanged && auth.user?.id) discardPageDraft('qualification', auth.user.id)
-    Object.assign(profile, editDraft)
-    saveProfileDetails({ ...profile })
+    Object.assign(profile, editDraft, { community: { ...editDraft.community } })
+    saveProfileDetails({ ...profile, community: { ...profile.community } })
     await auth.verifySession()
     saved.value = true
-    profileDraft.replace({ ...profile }, true)
+    profileDraft.replace({ ...profile, community: { ...profile.community } }, true)
   } catch (error) {
     profileError.value = error instanceof Error ? error.message : '资料保存失败'
   } finally {
@@ -246,6 +243,15 @@ async function saveProfile() {
           <button
             type="button"
             class="doc-nav__item"
+            :class="{ 'is-active': section === 'profile' }"
+            @click="openSection('profile')"
+          >
+            <UserRound :size="15" />
+            <span>个人信息</span>
+          </button>
+          <button
+            type="button"
+            class="doc-nav__item"
             :class="{ 'is-active': section === 'cases' }"
             @click="openSection('cases')"
           >
@@ -261,15 +267,6 @@ async function saveProfile() {
             <FolderOpen :size="15" />
             <span>我的文档</span>
           </button>
-          <button
-            type="button"
-            class="doc-nav__item"
-            :class="{ 'is-active': section === 'profile' }"
-            @click="openSection('profile')"
-          >
-            <UserRound :size="15" />
-            <span>个人信息</span>
-          </button>
 
           <p class="doc-nav__label">账户安全</p>
           <button
@@ -281,12 +278,6 @@ async function saveProfile() {
             <KeyRound :size="15" />
             <span>修改密码</span>
           </button>
-
-          <p class="doc-nav__label">快捷入口</p>
-          <RouterLink v-for="item in links" :key="item.to" :to="item.to" class="doc-nav__item">
-            <component :is="item.icon" :size="15" />
-            <span>{{ item.label }}</span>
-          </RouterLink>
         </nav>
 
         <section class="doc-body">
@@ -356,9 +347,21 @@ async function saveProfile() {
                   v-model.trim="editDraft[field.key]"
                   :type="field.type"
                   :placeholder="field.placeholder"
-                  required
                 />
               </label>
+              <details class="doc-form__group">
+                <summary>社区信息（选填，填了对话时会参考）</summary>
+                <p class="doc-form__tip">
+                  这些信息只用于让回答更贴合你所在的社区，不填也能正常使用；已填的项会在对话开始时告诉 AI。
+                </p>
+                <label v-for="item in communityFields" :key="item.key">
+                  <span>{{ item.label }}</span>
+                  <input
+                    v-model.trim="editDraft.community[item.key]"
+                    :placeholder="item.placeholder"
+                  />
+                </label>
+              </details>
               <div class="doc-form__actions">
                 <button class="doc-save" type="submit" :disabled="saving">
                   {{ saving ? '保存中…' : '保存修改' }}
@@ -547,6 +550,50 @@ async function saveProfile() {
 .doc-form input:focus {
   border-color: #e2aeb7;
   outline: 2px solid rgba(200, 22, 35, 0.12);
+}
+.doc-form__group {
+  grid-column: 1 / -1;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 10px 14px 14px;
+  background: #fdfbfb;
+}
+.doc-form__group summary {
+  cursor: pointer;
+  color: #8a3b48;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.doc-form__group summary::-webkit-details-marker {
+  display: none;
+}
+.doc-form__group[open] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.doc-form__group summary,
+.doc-form__tip {
+  grid-column: 1 / -1;
+}
+.doc-form__group summary::before {
+  content: '▸';
+  margin-right: 6px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.doc-form__group[open] summary::before {
+  transform: rotate(90deg);
+}
+.doc-form__tip {
+  margin: 8px 0 4px;
+  color: #8d8085;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.doc-form__group label {
+  margin-top: 0;
 }
 .doc-form__actions {
   display: flex;
