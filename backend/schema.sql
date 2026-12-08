@@ -105,11 +105,13 @@ CREATE TABLE IF NOT EXISTS messages (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- 对话 ----------
+-- deleted_at 非空 = 用户已删除：界面上不显示、不再参与上下文，但数据保留在库里备查
 CREATE TABLE IF NOT EXISTS chat_conversations (
   id         VARCHAR(36) NOT NULL,
   user_id    VARCHAR(36) NOT NULL,
   payload    JSON        NOT NULL,
   updated_at VARCHAR(32) NOT NULL,
+  deleted_at VARCHAR(32) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
   KEY chat_conversations_user (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -120,8 +122,20 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   conversation_id VARCHAR(36) NOT NULL,
   payload         JSON        NOT NULL,
   created_at      VARCHAR(32) NOT NULL,
+  deleted_at      VARCHAR(32) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
   KEY chat_messages_conv (user_id, conversation_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 对话项目（文件夹）：同样软删除，删除后会话回到「未归类」
+CREATE TABLE IF NOT EXISTS chat_projects (
+  id         VARCHAR(36) NOT NULL,
+  user_id    VARCHAR(36) NOT NULL,
+  payload    JSON        NOT NULL,
+  updated_at VARCHAR(32) NOT NULL,
+  deleted_at VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY chat_projects_user (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 旧版前端会整包上传会话快照，保留一张表承接

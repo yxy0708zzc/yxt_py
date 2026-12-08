@@ -195,3 +195,55 @@ export function saveChatSnapshotOnExit(snapshot: ChatHistorySnapshot) {
     new Blob([JSON.stringify({ ...snapshot, ownerId: owner })], { type: 'application/json' }),
   )
 }
+
+// ---------------------------------------------------------------- 服务端会话（跨设备为准）
+// 对话不再存浏览器本地：读取、改名、置顶、归档、删除、撤回全部走后端。
+// 删除是软删除——界面不再显示、不再参与模型上下文，库里记录保留。
+
+export interface RemoteChatState {
+  conversations: Array<Record<string, unknown>>
+  projects: Array<Record<string, unknown>>
+}
+
+export async function fetchChatHistory(): Promise<RemoteChatState> {
+  const result = await localAuthRequest<RemoteChatState>('chat/conversations')
+  return {
+    conversations: Array.isArray(result?.conversations) ? result.conversations : [],
+    projects: Array.isArray(result?.projects) ? result.projects : [],
+  }
+}
+
+export async function patchConversationRemote(
+  conversationId: string,
+  patch: Partial<Record<'title' | 'pinned' | 'archived' | 'projectId' | 'mode', unknown>>,
+): Promise<void> {
+  await localAuthRequest(`chat/conversations/${encodeURIComponent(conversationId)}`, patch, {
+    method: 'PATCH',
+  })
+}
+
+export async function deleteConversationRemote(conversationId: string): Promise<void> {
+  await localAuthRequest(`chat/conversations/${encodeURIComponent(conversationId)}`, undefined, {
+    method: 'DELETE',
+  })
+}
+
+export async function deleteMessageRemote(messageId: string): Promise<void> {
+  await localAuthRequest(`chat/messages/${encodeURIComponent(messageId)}`, undefined, {
+    method: 'DELETE',
+  })
+}
+
+export async function createProjectRemote(id: string, name: string): Promise<void> {
+  await localAuthRequest('chat/projects', { id, name })
+}
+
+export async function renameProjectRemote(id: string, name: string): Promise<void> {
+  await localAuthRequest(`chat/projects/${encodeURIComponent(id)}`, { name }, { method: 'PATCH' })
+}
+
+export async function deleteProjectRemote(id: string): Promise<void> {
+  await localAuthRequest(`chat/projects/${encodeURIComponent(id)}`, undefined, {
+    method: 'DELETE',
+  })
+}

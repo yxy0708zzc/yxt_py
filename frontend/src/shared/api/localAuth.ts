@@ -12,7 +12,12 @@ export class LocalAuthError extends Error {
     this.status = status
   }
 }
-export async function localAuthRequest<T>(path: string, body?: unknown): Promise<T> {
+export async function localAuthRequest<T>(
+  path: string,
+  body?: unknown,
+  options?: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE' },
+): Promise<T> {
+  const method = options?.method ?? (body === undefined ? 'GET' : 'POST')
   const requestBody =
     body &&
     typeof body === 'object' &&
@@ -24,7 +29,7 @@ export async function localAuthRequest<T>(path: string, body?: unknown): Promise
   let response: Response
   try {
     response = await fetch(appPath(`/api/local-auth/${path}`), {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       credentials: 'same-origin',
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(requestBody),

@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { CheckCheck, Inbox, Mail, Send, Trash2 } from 'lucide-vue-next'
+import { CheckCheck, Inbox, Mail, Paperclip, Send, Trash2, X } from 'lucide-vue-next'
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
 import { useAuthStore } from '../../shared/stores/auth'
@@ -22,9 +22,24 @@ const form = reactive({ depts: [] as string[], subject: '', body: '' })
 const notice = ref('')
 const errorText = ref('')
 
+// 发信附件：先上传拿编号，发送时只回传编号
+interface ComposeAttachment {
+  id: string
+  filename: string
+  ext: string
+  size: number
+}
+const attachments = ref<ComposeAttachment[]>([])
+const uploading = ref(false)
+const dragging = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+const MAX_FILES = 5
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+const FILE_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv', 'txt', 'md', 'json', 'png', 'jpg', 'jpeg', 'webp']
+
 const tabs = computed(() => [
   { key: 'inbox' as const, label: '收信', icon: Inbox, count: store.unreadCount },
-  { key: 'sent' as const, label: '已发送', icon: Send, count: store.sent.length },
+  { key: 'sent' as const, label: '已发送', icon: Send, count: 0 },
   { key: 'compose' as const, label: '发信', icon: Mail, count: 0 },
 ])
 
@@ -100,6 +115,96 @@ function toggleDept(name: string) {
   else form.depts.push(name)
 }
 
+function fileSize(bytes: number) {
+  if (!bytes) return '0 KB'
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.ceil(bytes / 1024))} KB`
+}
+
+async function uploadFiles(files: File[]) {
+  if (!files.length || uploading.value) return
+  errorText.value = ''
+  uploading.value = true
+  try {
+    for (const file of files) {
+      if (attachments.value.length >= MAX_FILES) {
+        errorText.value = `最多附带 ${MAX_FILES} 个附件`
+        break
+      }
+      const extension = file.name.split('.').pop()?.toLowerCase() || ''
+      if (!FILE_EXTENSIONS.includes(extension)) {
+        errorText.value = `不支持的文件类型：${extension || '未知'}（仅支持 ${FILE_EXTENSIONS.join('、')}）`
+        continue
+      }
+      if (!file.size) {
+        errorText.value = '不能上传空文件。'
+        continue
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        errorText.value = '单个附件不能超过 10 MB。'
+        continue
+      }
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch(appPath('/api/local-auth/messages/attachments'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        body,
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        attachment_id?: string
+        filename?: string
+        ext?: string
+        size?: number
+        message?: string
+      }
+      if (!response.ok || !data.attachment_id) {
+        errorText.value = data.message || '附件上传失败，请稍后重试。'
+        continue
+      }
+      attachments.value = [
+        ...attachments.value,
+        {
+          id: data.attachment_id,
+          filename: data.filename || file.name,
+          ext: data.ext || extension,
+          size: data.size || file.size,
+        },
+      ]
+    }
+  } finally {
+    uploading.value = false
+    if (fileInput.value) fileInput.value.value = ''
+  }
+}
+
+function pickFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  void uploadFiles(Array.from(input.files || []))
+}
+
+function removeAttachment(id: string) {
+  attachments.value = attachments.value.filter((item) => item.id !== id)
+}
+
+function onDragOver(event: DragEvent) {
+  event.preventDefault()
+  dragging.value = true
+}
+
+function onDragLeave(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null
+  if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) return
+  dragging.value = false
+}
+
+function onDrop(event: DragEvent) {
+  event.preventDefault()
+  dragging.value = false
+  void uploadFiles(Array.from(event.dataTransfer?.files || []))
+}
+
 async function submitSend() {
   if (busy.value) return
   errorText.value = ''
@@ -122,11 +227,13 @@ async function submitSend() {
       deptNames: [...form.depts],
       subject: form.subject.trim(),
       body: form.body.trim(),
+      attachmentIds: attachments.value.map((item) => item.id),
     })
     notice.value = `已发送给 ${result.departments.join('、')}，共 ${result.total} 人`
     form.subject = ''
     form.body = ''
     form.depts = []
+    attachments.value = []
     view.value = 'sent'
   } catch (e) {
     errorText.value = e instanceof Error ? e.message : '发送失败'
@@ -153,7 +260,11 @@ onMounted(() => {
       >
         <component :is="tab.icon" :size="15" />
         <span>{{ tab.label }}</span>
-        <em v-if="tab.count" class="messages-side__count">{{ tab.count > 99 ? '99+' : tab.count }}</em>
+        <em
+          v-if="tab.key === 'inbox' && tab.count"
+          class="messages-side__count"
+          >{{ tab.count > 99 ? '99+' : tab.count }}</em
+        >
       </button>
     </aside>
 
@@ -289,7 +400,14 @@ onMounted(() => {
 
       <!-- 发信 -->
       <template v-else>
-        <form class="messages-compose" @submit.prevent="submitSend">
+        <form
+          class="messages-compose"
+          :class="{ 'is-dragging': dragging }"
+          @submit.prevent="submitSend"
+          @dragover="onDragOver"
+          @dragleave="onDragLeave"
+          @drop="onDrop"
+        >
           <h2>发信</h2>
           <div class="compose-field">
             <span class="compose-label">收件部门</span>
@@ -318,9 +436,49 @@ onMounted(() => {
               v-model="form.body"
               rows="8"
               maxlength="1500"
-              placeholder="不超过 1500 字，会自动附上“发件人 · 站内消息”落款"
+              placeholder="不超过 1500 字，会自动附上“发件人 · 站内消息”落款；也可以把文件直接拖到这里"
             />
           </label>
+
+          <div class="compose-field">
+            <span class="compose-label">
+              附件（可选，最多 5 个）
+              <span v-if="uploading" class="compose-uploading">上传中…</span>
+            </span>
+            <div class="compose-files">
+              <span v-for="file in attachments" :key="file.id" class="compose-file">
+                <Paperclip :size="13" />
+                <span class="compose-file__name">{{ file.filename }}</span>
+                <em>{{ fileSize(file.size) }}</em>
+                <button
+                  type="button"
+                  class="compose-file__remove"
+                  :aria-label="`移除附件 ${file.filename}`"
+                  @click="removeAttachment(file.id)"
+                >
+                  <X :size="15" />
+                </button>
+              </span>
+              <button
+                type="button"
+                class="compose-file-add"
+                :disabled="uploading || attachments.length >= MAX_FILES"
+                @click="fileInput?.click()"
+              >
+                <Paperclip :size="13" /> 选择文件
+              </button>
+              <span class="compose-drop-hint">也可以把文件拖进这个表单</span>
+            </div>
+            <input
+              ref="fileInput"
+              class="compose-file-input"
+              type="file"
+              multiple
+              :accept="FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')"
+              @change="pickFiles"
+            />
+          </div>
+
           <p v-if="errorText" class="messages-error" role="alert">{{ errorText }}</p>
           <p v-if="notice" class="messages-ok">{{ notice }}</p>
           <div class="compose-actions">
@@ -697,5 +855,87 @@ onMounted(() => {
 .compose-actions button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+.messages-compose.is-dragging {
+  outline: 2px dashed var(--color-brand);
+  outline-offset: 6px;
+  background: #fff7f8;
+}
+.compose-uploading {
+  margin-left: 6px;
+  color: #b06a72;
+  font-size: 11px;
+}
+.compose-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.compose-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+  background: #f7f2f3;
+  color: #4a4448;
+  font-size: 12px;
+}
+.compose-file__name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compose-file em {
+  color: #a99fa4;
+  font-size: 11px;
+  font-style: normal;
+}
+.compose-file__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #a99fa4;
+  cursor: pointer;
+}
+.compose-file__remove:hover {
+  background: #f0dfe2;
+  color: var(--color-brand);
+}
+.compose-file-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px dashed #d8cccf;
+  border-radius: 999px;
+  background: #fff;
+  color: #6d6167;
+  font-size: 12px;
+  cursor: pointer;
+}
+.compose-file-add:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+.compose-file-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.compose-drop-hint {
+  color: #b3aaaf;
+  font-size: 11px;
+}
+.compose-file-input {
+  display: none;
 }
 </style>

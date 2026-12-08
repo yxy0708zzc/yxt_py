@@ -6,79 +6,95 @@ import type {
   ChatMessage,
   ChatMode,
   ChatProject,
+  ChatQuestion,
+  ChatQuestionCard,
 } from '../types/chat'
 import {
-  saveChatSnapshot,
-  loadLocalChatSnapshot,
-  saveChatSnapshotOnExit,
-  archiveChatMessages,
-  flushArchivedMessages,
+  createProjectRemote,
+  deleteConversationRemote,
+  deleteMessageRemote,
+  deleteProjectRemote,
+  fetchChatHistory,
+  patchConversationRemote,
+  renameProjectRemote,
 } from '../api/chatHistory'
 import { useAuthStore } from './auth'
-import { getLocalUser, registerBeforeLogout } from '../api/localAuth'
+import { registerBeforeLogout } from '../api/localAuth'
 import { randomId } from '../utils/randomId'
-
-const STORAGE_KEY = 'yixintong_chat_state_v1'
-const MAX_CONVERSATIONS = 30
-const MAX_MESSAGES_PER_CONVERSATION = 120
-
-interface PersistedChatState {
-  activeConversationId: string | null
-  conversations: ChatConversation[]
-  projects: ChatProject[]
-}
 
 function createId(prefix: string) {
   return randomId(prefix)
 }
 
-function storageKey() {
-  return `${STORAGE_KEY}:${getLocalUser()?.id || 'visitor'}`
-}
-function readPersistedState(key = storageKey()): PersistedChatState {
-  if (typeof window === 'undefined')
-    return { activeConversationId: null, conversations: [], projects: [] }
-
-  try {
-    const raw =
-      window.localStorage.getItem(key) ||
-      (getLocalUser()?.id === 'user-demo-001' ? window.localStorage.getItem(STORAGE_KEY) : null)
-    if (!raw) return { activeConversationId: null, conversations: [], projects: [] }
-    const parsed = JSON.parse(raw) as Partial<PersistedChatState>
-    const conversations = Array.isArray(parsed.conversations)
-      ? parsed.conversations
-          .filter((item): item is ChatConversation =>
-            Boolean(item?.id && item?.sessionId && Array.isArray(item.messages)),
-          )
-          .map((conversation) => ({
-            ...conversation,
-            // 旧数据没有 lastMessageAt：回落到最后一条消息时间，保证排序稳定
-            lastMessageAt:
-              conversation.lastMessageAt ??
-              conversation.messages[conversation.messages.length - 1]?.createdAt ??
-              conversation.createdAt,
-            messages: conversation.messages.map((message) => {
-              if (message.status !== 'sending' && message.status !== 'streaming') return message
-              return {
-                ...message,
-                content: message.content || '上次生成已中断。',
-                status: 'stopped' as const,
-              }
-            }),
-          }))
-      : []
-    const activeConversationId = conversations.some(
-      (item) => item.id === parsed.activeConversationId,
-    )
-      ? (parsed.activeConversationId ?? null)
-      : null
-    const projects = Array.isArray(parsed.projects)
-      ? parsed.projects.filter((item): item is ChatProject => Boolean(item?.id && item?.name))
-      : []
-    return { activeConversationId, conversations, projects }
-  } catch {
-    return { activeConversationId: null, conversations: [], projects: [] }
+/** 历史数据里 questions 可能存成了问题数组，统一补成卡片结构。 */
+function normalizeQuestions(value: unknown): ChatQuestionCard | undefined {
+  if (Array.isArray(value)) {
+    const list = value as ChatQuestion[]
+    return list.length ? { id: 'ask-legacy', intro: '', questions: list } : undefined
   }
+  if (value && typeof value === 'object') {
+    const card = value as ChatQuestionCard
+    if (Array.isArray(card.questions) && card.questions.length) {
+      return { id: card.id || 'ask-legacy', intro: card.intro || '', questions: card.questions }
+    }
+  }
+  return undefined
+}
+
+function normalizeRemoteMessage(message: ChatMessage): ChatMessage {
+  const questions = normalizeQuestions((message as { questions?: unknown }).questions)
+  const normalized: ChatMessage = { ...message }
+  if (questions) normalized.questions = questions
+  else delete normalized.questions
+  if (message.status === 'sending' || message.status === 'streaming') {
+    normalized.status = 'stopped'
+    normalized.content = message.content || '上次生成已中断。'
+  }
+  return normalized
+}
+
+/** 后端返回的会话是裸 JSON，补齐前端渲染需要的字段。 */
+function normalizeRemoteConversation(item: Record<string, unknown>): ChatConversation | null {
+  const id = String(item.id || '').trim()
+  const sessionId = String(item.sessionId || '').trim()
+  if (!id || !sessionId) return null
+  const messages = Array.isArray(item.messages) ? (item.messages as ChatMessage[]) : []
+  const createdAt = String(
+    item.createdAt || messages[0]?.createdAt || item.updatedAt || new Date().toISOString(),
+  )
+  return {
+    id,
+    sessionId,
+    title: String(item.title || '新对话').slice(0, 60),
+    mode: (item.mode as ChatMode) || '对话交流',
+    pinned: Boolean(item.pinned),
+    archived: Boolean(item.archived),
+    projectId: item.projectId ? String(item.projectId) : null,
+    createdAt,
+    updatedAt: String(item.updatedAt || createdAt),
+    lastMessageAt: String(
+      item.lastMessageAt || messages[messages.length - 1]?.createdAt || createdAt,
+    ),
+    messages: messages.map((message) =>
+      normalizeRemoteMessage(
+        message.status === 'sending' || message.status === 'streaming'
+          ? {
+              ...message,
+              status: 'stopped' as const,
+              content: message.content || '上次生成已中断。',
+            }
+          : message,
+      ),
+    ),
+    attachments: [],
+  }
+}
+
+function normalizeRemoteProject(item: Record<string, unknown>): ChatProject | null {
+  const id = String(item.id || '').trim()
+  const name = String(item.name || '').trim()
+  if (!id || !name) return null
+  return { id, name: name.slice(0, 40), createdAt: String(item.createdAt || new Date().toISOString()) }
 }
 
 // 侧栏排序依据：最后一条消息的时间；缺字段时逐级回落
@@ -94,90 +110,82 @@ function lastActivityAt(conversation: ChatConversation) {
 
 export const useChatStore = defineStore('chat', () => {
   const auth = useAuthStore()
-  let activeStorageKey = storageKey()
-  const persisted = readPersistedState()
-  const conversations = ref<ChatConversation[]>(persisted.conversations)
-  const projects = ref<ChatProject[]>(persisted.projects)
-  const activeConversationId = ref<string | null>(persisted.activeConversationId)
-  let persistTimer: number | undefined
-  let historySyncTimer: number | undefined
-  let stateRevision = 0
-  function currentSnapshot(): PersistedChatState {
-    return {
-      activeConversationId: activeConversationId.value,
-      projects: projects.value,
-      // 还没发过消息的占位对话不落库，刷新后不会留下空记录
-      conversations: conversations.value
-        .filter((item) => item.messages.length > 0)
-        .slice(0, MAX_CONVERSATIONS)
-        .map((item) => ({
-          ...item,
-          messages: item.messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
-        })),
+  const conversations = ref<ChatConversation[]>([])
+  const projects = ref<ChatProject[]>([])
+  const activeConversationId = ref<string | null>(null)
+  // 元数据（标题/置顶/归档/项目/模式）按会话防抖回写，避免流式更新时反复打接口
+  const metaTimers = new Map<string, number>()
+  let hydrateRevision = 0
+
+  function syncConversationMeta(conversation: ChatConversation) {
+    if (typeof window === 'undefined') return
+    const running = metaTimers.get(conversation.id)
+    if (running) window.clearTimeout(running)
+    metaTimers.set(
+      conversation.id,
+      window.setTimeout(() => {
+        metaTimers.delete(conversation.id)
+        void patchConversationRemote(conversation.id, {
+          title: conversation.title,
+          pinned: conversation.pinned,
+          archived: conversation.archived,
+          projectId: conversation.projectId,
+          mode: conversation.mode,
+        }).catch(() => {
+          /* 服务重启中不打断当前对话，下一次操作会重试 */
+        })
+      }, 400),
+    )
+  }
+
+  // 登录后/切换账号时从服务端拉取历史；对话不再存浏览器本地。
+  async function hydrateFromServer() {
+    if (!auth.user) {
+      conversations.value = []
+      projects.value = []
+      activeConversationId.value = null
+      return
+    }
+    const revision = ++hydrateRevision
+    try {
+      const state = await fetchChatHistory()
+      if (revision !== hydrateRevision) return
+      const loaded = state.conversations
+        .map((item) => normalizeRemoteConversation(item))
+        .filter((item): item is ChatConversation => Boolean(item))
+      projects.value = state.projects
+        .map((item) => normalizeRemoteProject(item))
+        .filter((item): item is ChatProject => Boolean(item))
+      // 本地还没落库的新会话/正在生成的会话要保留，别被服务端结果覆盖掉
+      const inFlight = conversations.value.filter(
+        (item) =>
+          item.messages.length === 0 ||
+          item.messages.some(
+            (message) => message.status === 'sending' || message.status === 'streaming',
+          ),
+      )
+      const merged = [
+        ...inFlight.filter((item) => !loaded.some((other) => other.id === item.id)),
+        ...loaded,
+      ]
+      conversations.value = merged
+      if (!merged.some((item) => item.id === activeConversationId.value)) {
+        activeConversationId.value = merged[0]?.id ?? null
+      }
+    } catch {
+      /* 服务不可用时保留内存里的状态 */
     }
   }
+
   registerBeforeLogout(async () => {
-    if (typeof window === 'undefined' || !auth.user) return
-    window.clearTimeout(persistTimer)
-    window.clearTimeout(historySyncTimer)
-    const snapshot = currentSnapshot()
-    for (const conversation of conversations.value) archiveChatMessages(conversation)
-    try {
-      localStorage.setItem(activeStorageKey, JSON.stringify(snapshot))
-    } catch {
-      /* Database persistence still works. */
-    }
-    await flushArchivedMessages()
-    await saveChatSnapshot(snapshot)
+    for (const timer of metaTimers.values()) window.clearTimeout(timer)
+    metaTimers.clear()
   })
   if (typeof window !== 'undefined') {
-    const onExit = () => {
-      if (auth.user) saveChatSnapshotOnExit(currentSnapshot())
-    }
-    window.addEventListener('pagehide', onExit)
     onScopeDispose(() => {
-      window.removeEventListener('pagehide', onExit)
-      window.clearTimeout(persistTimer)
-      window.clearTimeout(historySyncTimer)
+      for (const timer of metaTimers.values()) window.clearTimeout(timer)
+      metaTimers.clear()
     })
-  }
-  async function hydrateLocalHistory() {
-    const owner = auth.user?.id
-    const revision = stateRevision
-    try {
-      const state = await loadLocalChatSnapshot()
-      if (!owner || auth.user?.id !== owner || stateRevision !== revision) return
-      // Preserve records unique to this browser before adopting the server's
-      // latest UI snapshot. This never restores deleted items to the UI list.
-      for (const conversation of conversations.value) archiveChatMessages(conversation)
-      if (!state) {
-        // Migrate this owner's existing browser history on first use, even if
-        // they only read it and do not send another message.
-        if (conversations.value.length) {
-          await saveChatSnapshot(currentSnapshot())
-        }
-        return
-      }
-      const latest = (items: ChatConversation[]) =>
-        Math.max(0, ...items.map((item) => new Date(item.updatedAt).getTime() || 0))
-      if (latest(state.conversations) < latest(conversations.value)) return
-      if (state.projects?.length) projects.value = state.projects
-      conversations.value = state.conversations.map((conversation) => ({
-        ...conversation,
-        messages: conversation.messages.map((message) =>
-          message.status === 'sending' || message.status === 'streaming'
-            ? {
-                ...message,
-                status: 'stopped' as const,
-                content: message.content || '上次生成已中断。',
-              }
-            : message,
-        ),
-      }))
-      activeConversationId.value = state.activeConversationId
-    } catch {
-      /* Browser history is still usable when the local service is restarting. */
-    }
   }
 
   const activeConversation = computed(
@@ -192,54 +200,13 @@ export const useChatStore = defineStore('chat', () => {
     }),
   )
 
-  function schedulePersist() {
-    stateRevision++
-    if (typeof window === 'undefined') return
-    window.clearTimeout(persistTimer)
-    persistTimer = window.setTimeout(() => {
-      const state: PersistedChatState = {
-        activeConversationId: activeConversationId.value,
-        projects: projects.value,
-        conversations: conversations.value
-          .filter((item) => item.messages.length > 0)
-          .slice(0, MAX_CONVERSATIONS)
-          .map((item) => ({
-            ...item,
-            messages: item.messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
-          })),
-      }
-      try {
-        window.localStorage.setItem(activeStorageKey, JSON.stringify(state))
-      } catch {
-        // Storage can be unavailable in private browsing or after reaching quota.
-      }
-      window.clearTimeout(historySyncTimer)
-      historySyncTimer = window.setTimeout(() => {
-        void saveChatSnapshot(state).catch(() => {
-          // 本地记录仍可使用；远端适配层不可用时不打断正在进行的对话。
-        })
-      }, 800)
-    }, 180)
-  }
-
-  watch([conversations, activeConversationId, projects], schedulePersist, { deep: true })
   watch(
     () => auth.user?.id,
     () => {
-      if (typeof window !== 'undefined') {
-        window.clearTimeout(persistTimer)
-        window.clearTimeout(historySyncTimer)
-      }
-      activeStorageKey = storageKey()
-      const state = readPersistedState(activeStorageKey)
-      conversations.value = state.conversations
-      projects.value = state.projects
-      activeConversationId.value = state.activeConversationId
-      stateRevision++
-      void hydrateLocalHistory()
+      void hydrateFromServer()
     },
   )
-  void hydrateLocalHistory()
+  void hydrateFromServer()
 
   function createConversation(mode: ChatMode, firstQuestion: string, projectId: string | null = null) {
     const now = new Date().toISOString()
@@ -278,6 +245,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!conversation) return
     conversation.mode = mode
     conversation.updatedAt = new Date().toISOString()
+    syncConversationMeta(conversation)
   }
 
   function addMessage(id: string, message: Omit<ChatMessage, 'id' | 'createdAt'>) {
@@ -295,8 +263,8 @@ export const useChatStore = defineStore('chat', () => {
     if (conversation.title === '新对话' && nextMessage.role === 'user') {
       const text = (nextMessage.content || '').replace(/\s+/g, ' ').trim()
       if (text) conversation.title = text.slice(0, 32)
+      syncConversationMeta(conversation)
     }
-    archiveChatMessages(conversation, [nextMessage])
     return nextMessage
   }
 
@@ -310,7 +278,6 @@ export const useChatStore = defineStore('chat', () => {
     if (message.status !== 'sending' && message.status !== 'streaming') {
       // 一轮结束才算一次「交流」，侧栏顺序此时才更新
       conversation.lastMessageAt = conversation.updatedAt
-      archiveChatMessages(conversation, [message])
     }
   }
 
@@ -319,6 +286,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!conversation || !title.trim()) return
     conversation.title = title.trim().slice(0, 60)
     conversation.updatedAt = new Date().toISOString()
+    syncConversationMeta(conversation)
   }
 
   function togglePinned(id: string) {
@@ -328,6 +296,7 @@ export const useChatStore = defineStore('chat', () => {
     // 归档会话取消置顶，避免出现在置顶分组里
     if (conversation.pinned) conversation.archived = false
     conversation.updatedAt = new Date().toISOString()
+    syncConversationMeta(conversation)
   }
 
   function toggleArchived(id: string) {
@@ -336,21 +305,20 @@ export const useChatStore = defineStore('chat', () => {
     conversation.archived = !conversation.archived
     if (conversation.archived) conversation.pinned = false
     conversation.updatedAt = new Date().toISOString()
+    syncConversationMeta(conversation)
   }
 
-  // 撤回：从会话里移除指定消息，并把「已撤回」副本写回归档，
-  // 使后端上下文不再包含这些内容（否则追问时模型仍能看到被撤回的话）。
+  // 撤回：消息从界面移除，并在服务端软删除，使模型上下文不再包含这些内容
   function removeMessages(id: string, messageIds: string[]) {
     const conversation = conversations.value.find((item) => item.id === id)
     if (!conversation || !messageIds.length) return []
     const removed = conversation.messages.filter((message) => messageIds.includes(message.id))
     if (!removed.length) return []
-    // 用新的 updatedAt 确保归档时不会被「比历史版本旧」的检查跳过
-    const retractedAt = new Date().toISOString()
-    archiveChatMessages(
-      conversation,
-      removed.map((message) => ({ ...message, retracted: true, updatedAt: retractedAt })),
-    )
+    for (const message of removed) {
+      void deleteMessageRemote(message.id).catch(() => {
+        /* 服务重启中：本地先移除，下次同步会以服务端为准 */
+      })
+    }
     conversation.messages = conversation.messages.filter(
       (message) => !messageIds.includes(message.id),
     )
@@ -358,11 +326,19 @@ export const useChatStore = defineStore('chat', () => {
     return removed
   }
 
+  // 删除会话：界面移除，服务端软删除（库里留底、后台可查）
   function deleteConversation(id: string) {
     const conversation = conversations.value.find((item) => item.id === id)
-    if (conversation) archiveChatMessages(conversation)
+    if (conversation) {
+      const timer = metaTimers.get(id)
+      if (timer) window.clearTimeout(timer)
+      metaTimers.delete(id)
+    }
     conversations.value = conversations.value.filter((item) => item.id !== id)
     if (activeConversationId.value === id) activeConversationId.value = null
+    void deleteConversationRemote(id).catch(() => {
+      /* 还没落库的空会话：服务端返回 404，忽略即可 */
+    })
   }
 
   /** 去掉还没发过消息的占位对话（切走、重新新建时调用，不写库）。 */
@@ -387,6 +363,9 @@ export const useChatStore = defineStore('chat', () => {
       createdAt: new Date().toISOString(),
     }
     projects.value.unshift(project)
+    void createProjectRemote(project.id, project.name).catch(() => {
+      /* 服务重启中：本地先保留 */
+    })
     return project
   }
 
@@ -395,14 +374,19 @@ export const useChatStore = defineStore('chat', () => {
     const title = name.trim().slice(0, 40)
     if (!project || !title) return
     project.name = title
+    void renameProjectRemote(id, title).catch(() => {})
   }
 
   /** 删除项目不会删除对话，只是把它们放回「未归类」。 */
   function deleteProject(id: string) {
     projects.value = projects.value.filter((item) => item.id !== id)
     for (const conversation of conversations.value) {
-      if (conversation.projectId === id) conversation.projectId = null
+      if (conversation.projectId === id) {
+        conversation.projectId = null
+        syncConversationMeta(conversation)
+      }
     }
+    void deleteProjectRemote(id).catch(() => {})
   }
 
   function setConversationProject(conversationId: string, projectId: string | null) {
@@ -410,6 +394,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!conversation) return
     conversation.projectId = projectId
     conversation.updatedAt = new Date().toISOString()
+    syncConversationMeta(conversation)
   }
 
   return {

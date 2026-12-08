@@ -66,6 +66,16 @@ async def save_conversation(
     if not conv_id:
         fail(400, "INVALID_CONVERSATION", "会话编号缺失")
     payload = {key: value for key, value in conversation.items() if key != "messages"}
+    # 合并已有 payload，避免每轮对话覆盖掉用户设置的标题/置顶/归档/项目
+    existing = await fetch_one(
+        conn,
+        "SELECT payload FROM chat_conversations WHERE id=:id AND user_id=:uid",
+        {"id": conv_id, "uid": user_id},
+    )
+    previous = json_load(existing["payload"], {}) if existing else {}
+    if previous.get("title"):
+        payload["title"] = previous["title"]
+    merged = {**previous, **payload}
     await execute(
         conn,
         "INSERT INTO chat_conversations(id,user_id,payload,updated_at) "
@@ -74,7 +84,7 @@ async def save_conversation(
         {
             "id": conv_id,
             "uid": user_id,
-            "json": json_dump(payload),
+            "json": json_dump(merged),
             "now": str(conversation.get("updatedAt") or now_iso()),
         },
     )
@@ -151,11 +161,11 @@ async def message_exists(conn: AsyncConnection, user_id: str, message_id: str) -
 async def context_rows(
     conn: AsyncConnection, user_id: str, conversation_id: str, exclude_ids: list[str]
 ) -> list[dict]:
-    """按时间升序取历史（排除本轮正要写入的两条消息）。"""
+    """按时间升序取历史（排除本轮正要写入的两条消息与已撤回消息）。"""
     rows = await fetch_all(
         conn,
         "SELECT id,payload,created_at FROM chat_messages "
-        "WHERE user_id=:uid AND conversation_id=:cid ORDER BY created_at",
+        "WHERE user_id=:uid AND conversation_id=:cid AND deleted_at='' ORDER BY created_at",
         {"uid": user_id, "cid": conversation_id},
     )
     excluded = set(exclude_ids)
@@ -256,4 +266,185 @@ def plan_context(
             "compressed": len(older),
         },
     }
+
+
+# ---------------------------------------------------------------- 4. 服务端会话列表（跨设备）
+
+
+async def list_visible(conn: AsyncConnection, user_id: str) -> dict[str, Any]:
+    """返回该用户未删除的会话与项目，供前端直接渲染。
+
+    消息按会话分组建回 payload，前端拿到的结构与本地历史版本一致。
+    """
+    conv_rows = await fetch_all(
+        conn,
+        "SELECT id,payload,updated_at FROM chat_conversations "
+        "WHERE user_id=:uid AND deleted_at='' ORDER BY updated_at DESC LIMIT 200",
+        {"uid": user_id},
+    )
+    if not conv_rows:
+        return {"conversations": [], "projects": await list_projects(conn, user_id)}
+
+    ids = [row["id"] for row in conv_rows]
+    marks = ",".join(f":c{i}" for i in range(len(ids)))
+    params: dict[str, Any] = {f"c{i}": value for i, value in enumerate(ids)}
+    params["uid"] = user_id
+    msg_rows = await fetch_all(
+        conn,
+        f"SELECT conversation_id,payload,created_at FROM chat_messages "
+        f"WHERE user_id=:uid AND deleted_at='' AND conversation_id IN ({marks}) ORDER BY created_at",
+        params,
+    )
+    grouped: dict[str, list[dict]] = {}
+    for row in msg_rows:
+        grouped.setdefault(row["conversation_id"], []).append(json_load(row["payload"], {}) or {})
+
+    conversations: list[dict] = []
+    for row in conv_rows:
+        payload = json_load(row["payload"], {}) or {}
+        payload.setdefault("id", row["id"])
+        payload["messages"] = grouped.get(row["id"], [])
+        payload.setdefault("updatedAt", row["updated_at"])
+        conversations.append(payload)
+    return {"conversations": conversations, "projects": await list_projects(conn, user_id)}
+
+
+async def update_meta(
+    conn: AsyncConnection, user_id: str, conversation_id: str, patch: dict[str, Any]
+) -> dict | None:
+    """局部更新会话元数据（标题、置顶、归档、项目、模式），返回更新后的 payload。"""
+    row = await fetch_one(
+        conn,
+        "SELECT payload FROM chat_conversations WHERE id=:id AND user_id=:uid AND deleted_at=''",
+        {"id": conversation_id, "uid": user_id},
+    )
+    if not row:
+        return None
+    payload = json_load(row["payload"], {}) or {}
+    allowed = ("title", "pinned", "archived", "projectId", "mode")
+    for key in allowed:
+        if key in patch:
+            payload[key] = patch[key]
+    stamp = now_iso()
+    payload["updatedAt"] = stamp
+    await execute(
+        conn,
+        "UPDATE chat_conversations SET payload=:json, updated_at=:now WHERE id=:id AND user_id=:uid",
+        {"json": json_dump(payload), "now": stamp, "id": conversation_id, "uid": user_id},
+    )
+    return payload
+
+
+async def soft_delete(conn: AsyncConnection, user_id: str, conversation_id: str) -> bool:
+    """软删除：界面不再显示、不再参与上下文，数据保留在库里。"""
+    row = await fetch_one(
+        conn,
+        "SELECT id FROM chat_conversations WHERE id=:id AND user_id=:uid AND deleted_at=''",
+        {"id": conversation_id, "uid": user_id},
+    )
+    if not row:
+        return False
+    stamp = now_iso()
+    await execute(
+        conn,
+        "UPDATE chat_conversations SET deleted_at=:now WHERE id=:id AND user_id=:uid",
+        {"now": stamp, "id": conversation_id, "uid": user_id},
+    )
+    await execute(
+        conn,
+        "UPDATE chat_messages SET deleted_at=:now WHERE user_id=:uid AND conversation_id=:cid "
+        "AND deleted_at=''",
+        {"now": stamp, "uid": user_id, "cid": conversation_id},
+    )
+    await execute(
+        conn,
+        "DELETE FROM conversation_digests WHERE user_id=:uid AND conversation_id=:cid",
+        {"uid": user_id, "cid": conversation_id},
+    )
+    return True
+
+
+async def soft_delete_message(conn: AsyncConnection, user_id: str, message_id: str) -> str | None:
+    """撤回单条消息（软删除），返回它所属的会话 id。"""
+    row = await fetch_one(
+        conn,
+        "SELECT conversation_id FROM chat_messages WHERE id=:id AND user_id=:uid AND deleted_at=''",
+        {"id": message_id, "uid": user_id},
+    )
+    if not row:
+        return None
+    await execute(
+        conn,
+        "UPDATE chat_messages SET deleted_at=:now WHERE id=:id AND user_id=:uid",
+        {"now": now_iso(), "id": message_id, "uid": user_id},
+    )
+    return row["conversation_id"]
+
+
+# ---------------------------------------------------------------- 5. 项目（文件夹）
+
+
+async def list_projects(conn: AsyncConnection, user_id: str) -> list[dict]:
+    rows = await fetch_all(
+        conn,
+        "SELECT id,payload,updated_at FROM chat_projects "
+        "WHERE user_id=:uid AND deleted_at='' ORDER BY updated_at DESC LIMIT 200",
+        {"uid": user_id},
+    )
+    projects: list[dict] = []
+    for row in rows:
+        payload = json_load(row["payload"], {}) or {}
+        payload.setdefault("id", row["id"])
+        payload.setdefault("createdAt", row["updated_at"])
+        projects.append(payload)
+    return projects
+
+
+async def save_project(conn: AsyncConnection, user_id: str, project: dict[str, Any]) -> dict:
+    project_id = str(project.get("id") or "").strip()
+    if not project_id:
+        fail(400, "INVALID_PROJECT", "项目编号缺失")
+    payload = {"id": project_id, "name": str(project.get("name") or "").strip()[:40]}
+    if not payload["name"]:
+        fail(400, "INVALID_PROJECT", "项目名称不能为空")
+    payload["createdAt"] = project.get("createdAt") or now_iso()
+    await execute(
+        conn,
+        "INSERT INTO chat_projects(id,user_id,payload,updated_at) VALUES(:id,:uid,:json,:now) "
+        "ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=VALUES(updated_at),"
+        "deleted_at=''",
+        {"id": project_id, "uid": user_id, "json": json_dump(payload), "now": now_iso()},
+    )
+    return payload
+
+
+async def soft_delete_project(conn: AsyncConnection, user_id: str, project_id: str) -> bool:
+    """软删除项目，并把该项目下的会话放回「未归类」。"""
+    row = await fetch_one(
+        conn,
+        "SELECT id FROM chat_projects WHERE id=:id AND user_id=:uid AND deleted_at=''",
+        {"id": project_id, "uid": user_id},
+    )
+    if not row:
+        return False
+    await execute(
+        conn,
+        "UPDATE chat_projects SET deleted_at=:now WHERE id=:id AND user_id=:uid",
+        {"now": now_iso(), "id": project_id, "uid": user_id},
+    )
+    rows = await fetch_all(
+        conn,
+        "SELECT id,payload FROM chat_conversations WHERE user_id=:uid AND deleted_at='' "
+        "AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.projectId'))=:pid",
+        {"uid": user_id, "pid": project_id},
+    )
+    for item in rows:
+        payload = json_load(item["payload"], {}) or {}
+        payload["projectId"] = None
+        await execute(
+            conn,
+            "UPDATE chat_conversations SET payload=:json WHERE id=:id AND user_id=:uid",
+            {"json": json_dump(payload), "id": item["id"], "uid": user_id},
+        )
+    return True
 

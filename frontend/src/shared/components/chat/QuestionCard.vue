@@ -2,7 +2,7 @@
 // 问题卡片：一张卡片最多 5 题，逐题翻页作答，每题可跳过、可自己填写。
 // 回答只用于本次对话，不写回个人档案。
 import { computed, reactive, ref } from 'vue'
-import type { ChatAnswer, ChatQuestionCard } from '../../types/chat'
+import type { ChatAnswer, ChatQuestion, ChatQuestionCard } from '../../types/chat'
 
 const props = defineProps<{
   card: ChatQuestionCard
@@ -14,8 +14,14 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [answers: ChatAnswer[]] }>()
 
 const page = ref(0)
-const questions = computed(() => props.card.questions)
-const current = computed(() => questions.value[page.value])
+// 容错：历史数据可能把 questions 存成了数组或缺失，不能因为一条旧消息就整页崩掉
+const questions = computed<ChatQuestion[]>(() => {
+  const list = props.card?.questions
+  if (Array.isArray(list)) return list
+  if (Array.isArray(props.card)) return props.card as unknown as ChatQuestion[]
+  return []
+})
+const current = computed(() => questions.value[page.value] ?? null)
 const total = computed(() => questions.value.length)
 
 type Draft = { picked: string[]; custom: string }

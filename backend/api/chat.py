@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Body, File, Form, Request, UploadFile
@@ -117,6 +118,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
         documents: list[dict] = []
         tool_calls: list[dict] = []
         asked_questions: list[dict] = []
+        asked_card: dict[str, Any] | None = None
         assistant_saved = False
         try:
             async with db.connect() as conn:
@@ -268,14 +270,12 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                     )
                                     if asked_questions:
                                         intro = args.get("intro") if isinstance(args, dict) else ""
-                                        yield frame(
-                                            {
-                                                "type": "question",
-                                                "id": f"ask-{data['assistant_message_id']}",
-                                                "intro": str(intro or "").strip()[:80],
-                                                "questions": asked_questions,
-                                            }
-                                        )
+                                        asked_card = {
+                                            "id": f"ask-{data['assistant_message_id']}",
+                                            "intro": str(intro or "").strip()[:80],
+                                            "questions": asked_questions,
+                                        }
+                                        yield frame({"type": "question", **asked_card})
                             elif kind == "document" and chunk.get("document"):
                                 documents.append(chunk["document"])
                                 yield frame({"type": "document", "document": chunk["document"]})
@@ -300,7 +300,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     "documents": documents,
                     "tools": tool_calls,
                     **vision_out,
-                    **({"questions": asked_questions} if asked_questions else {}),
+                    **({"questions": asked_card} if asked_card else {}),
                 }
                 await conversations.save_message(conn, user["id"], data["conversation_id"], assistant)
                 await conversations.save_conversation(
@@ -382,8 +382,109 @@ async def usage_me(request: Request) -> dict:
     async with db.connect() as conn:
         row = await fetch_one(
             conn,
-            "SELECT COUNT(*) AS conversations FROM chat_conversations WHERE user_id=:uid",
+            "SELECT COUNT(*) AS conversations FROM chat_conversations "
+            "WHERE user_id=:uid AND deleted_at=''",
             {"uid": user["id"]},
         )
     return {"userId": user["id"], "conversations": int(row["conversations"]) if row else 0}
 
+
+# ---------------------------------------------------------------- 会话历史（跨设备）
+# 前端不再把对话存浏览器本地；这些接口是唯一的读写入口。
+# 删除一律是软删除：界面上消失、不再参与上下文，库里的记录保留备查。
+
+history_router = APIRouter(tags=["chat-history"])
+
+
+@history_router.get("/api/local-auth/chat/conversations")
+async def list_chat_history(request: Request) -> dict:
+    user = await current_user(request)
+    async with db.connect() as conn:
+        return await conversations.list_visible(conn, user["id"])
+
+
+@history_router.patch("/api/local-auth/chat/conversations/{conversation_id}")
+async def patch_chat_conversation(request: Request, body: dict[str, Any]) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    conversation_id = request.path_params["conversation_id"]
+    patch = {
+        key: body[key]
+        for key in ("title", "pinned", "archived", "projectId", "mode")
+        if key in body
+    }
+    if not patch:
+        fail(400, "INVALID_PATCH", "没有可更新的字段")
+    if "title" in patch:
+        patch["title"] = str(patch["title"] or "").strip()[:60]
+        if not patch["title"]:
+            fail(400, "INVALID_TITLE", "标题不能为空")
+    async with db.connect() as conn:
+        payload = await conversations.update_meta(conn, user["id"], conversation_id, patch)
+    if payload is None:
+        fail(404, "CONVERSATION_NOT_FOUND", "会话不存在")
+    return {"conversation": payload}
+
+
+@history_router.delete("/api/local-auth/chat/conversations/{conversation_id}")
+async def delete_chat_conversation(request: Request) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    conversation_id = request.path_params["conversation_id"]
+    async with db.connect() as conn:
+        removed = await conversations.soft_delete(conn, user["id"], conversation_id)
+    if not removed:
+        fail(404, "CONVERSATION_NOT_FOUND", "会话不存在")
+    return {"conversation_id": conversation_id, "deleted": True}
+
+
+@history_router.delete("/api/local-auth/chat/messages/{message_id}")
+async def delete_chat_message(request: Request) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    message_id = request.path_params["message_id"]
+    async with db.connect() as conn:
+        conversation_id = await conversations.soft_delete_message(conn, user["id"], message_id)
+    if not conversation_id:
+        fail(404, "MESSAGE_NOT_FOUND", "消息不存在")
+    return {"message_id": message_id, "conversation_id": conversation_id, "deleted": True}
+
+
+@history_router.post("/api/local-auth/chat/projects")
+async def create_chat_project(request: Request, body: dict[str, Any]) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    project = {
+        "id": str(body.get("id") or "").strip() or f"project-{int(time.time() * 1000)}",
+        "name": str(body.get("name") or "").strip()[:40],
+    }
+    async with db.connect() as conn:
+        saved = await conversations.save_project(conn, user["id"], project)
+    return {"project": saved}
+
+
+@history_router.patch("/api/local-auth/chat/projects/{project_id}")
+async def rename_chat_project(request: Request, body: dict[str, Any]) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    project_id = request.path_params["project_id"]
+    name = str(body.get("name") or "").strip()[:40]
+    if not name:
+        fail(400, "INVALID_PROJECT", "项目名称不能为空")
+    async with db.connect() as conn:
+        saved = await conversations.save_project(
+            conn, user["id"], {"id": project_id, "name": name}
+        )
+    return {"project": saved}
+
+
+@history_router.delete("/api/local-auth/chat/projects/{project_id}")
+async def delete_chat_project(request: Request) -> dict:
+    validate_origin(request)
+    user = await current_user(request)
+    project_id = request.path_params["project_id"]
+    async with db.connect() as conn:
+        removed = await conversations.soft_delete_project(conn, user["id"], project_id)
+    if not removed:
+        fail(404, "PROJECT_NOT_FOUND", "项目不存在")
+    return {"project_id": project_id, "deleted": True}

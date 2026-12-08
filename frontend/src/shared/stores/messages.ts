@@ -53,7 +53,12 @@ export const useMessagesStore = defineStore('messages', () => {
     }
   }
 
-  async function send(payload: { deptNames: string[]; subject: string; body: string }) {
+  async function send(payload: {
+    deptNames: string[]
+    subject: string
+    body: string
+    attachmentIds?: string[]
+  }) {
     const result = await localAuthRequest<{ total: number; departments: string[] }>(
       'messages/send',
       payload,

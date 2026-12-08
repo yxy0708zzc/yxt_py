@@ -24,6 +24,7 @@ import {
   MessageCircle,
   Mic,
   MoreHorizontal,
+  Paperclip,
   Pencil,
   Pin,
   PinOff,
@@ -128,6 +129,29 @@ const MIN_SIDEBAR = 220
 const MAX_SIDEBAR = 520
 let sidebarResize: { startX: number; startWidth: number } | null = null
 const sidebarResizing = ref(false)
+
+// 窄屏时侧栏变浮层，跨过 901px 断点时双向同步：变窄就收起，变宽就展开。
+// 首次同步只记录当前断点，不改状态，以免刷新后覆盖用户上次的选择。
+let lastWideViewport: boolean | null = null
+
+function isWideViewport() {
+  return window.matchMedia('(min-width: 901px)').matches
+}
+
+function syncSidebarWithViewport() {
+  const wide = isWideViewport()
+  if (lastWideViewport === null) {
+    lastWideViewport = wide
+    return
+  }
+  if (lastWideViewport === wide) return
+  lastWideViewport = wide
+  sidebarOpen.value = wide
+}
+
+function closeSidebarByUser() {
+  sidebarOpen.value = false
+}
 
 function startSidebarResize(event: PointerEvent) {
   if (event.button !== 0) return
@@ -637,10 +661,7 @@ function ensureAttachmentConversation() {
   return created
 }
 
-async function selectAttachments(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files || [])
-  input.value = ''
+async function uploadAttachments(files: File[]) {
   if (!files.length || isUploadingAttachment.value || isResponding.value) return
   attachmentError.value = ''
   isUploadingAttachment.value = true
@@ -671,6 +692,48 @@ async function selectAttachments(event: Event) {
   } finally {
     isUploadingAttachment.value = false
   }
+}
+
+async function selectAttachments(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files || [])
+  input.value = ''
+  await uploadAttachments(files)
+}
+
+// 把文件拖进输入区：与点选文件走同一套上传流程
+const isDraggingFiles = ref(false)
+let dragDepth = 0
+
+function isFileDrag(event: DragEvent) {
+  return Array.from(event.dataTransfer?.types || []).includes('Files')
+}
+
+function onComposerDragEnter(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  dragDepth += 1
+  isDraggingFiles.value = true
+}
+
+function onComposerDragOver(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+function onComposerDragLeave(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) isDraggingFiles.value = false
+}
+
+async function onComposerDrop(event: DragEvent) {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  dragDepth = 0
+  isDraggingFiles.value = false
+  await uploadAttachments(Array.from(event.dataTransfer?.files || []))
 }
 
 async function removeAttachment(attachment: ChatAttachment) {
@@ -1125,7 +1188,7 @@ function beginNewConversation(projectId: string | null) {
   chatStore.createConversation(selectedMode.value, '新对话', projectId)
   pendingProjectId.value = null
   draft.value = ''
-  if (!window.matchMedia('(min-width: 901px)').matches) sidebarOpen.value = false
+  syncSidebarWithViewport()
 }
 
 function submitCreateProject() {
@@ -1178,7 +1241,7 @@ function openConversation(id: string) {
   if (isResponding.value) stopGeneration()
   if (id !== activeConversation.value?.id) chatStore.discardEmptyConversations()
   chatStore.setActiveConversation(id)
-  if (!window.matchMedia('(min-width: 901px)').matches) sidebarOpen.value = false
+  syncSidebarWithViewport()
 }
 
 function renameConversation(conversation: ChatConversation) {
@@ -1296,15 +1359,17 @@ onMounted(() => {
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('pointermove', onSidebarResize)
   window.addEventListener('pointerup', endSidebarResize)
+  window.addEventListener('resize', syncSidebarWithViewport)
   // 首次进入本标签页时，宽屏默认展开会话列表（之后尊重用户手动开关）
   try {
     if (!window.sessionStorage.getItem('yxt:chat-sidebar-bootstrapped')) {
       window.sessionStorage.setItem('yxt:chat-sidebar-bootstrapped', '1')
-      if (window.matchMedia('(min-width: 901px)').matches) sidebarOpen.value = true
+      if (isWideViewport()) sidebarOpen.value = true
     }
   } catch {
     /* Storage is optional. */
   }
+  syncSidebarWithViewport()
 })
 
 onBeforeUnmount(() => {
@@ -1314,6 +1379,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleWindowKeydown)
   window.removeEventListener('pointermove', onSidebarResize)
   window.removeEventListener('pointerup', endSidebarResize)
+  window.removeEventListener('resize', syncSidebarWithViewport)
   requestController?.abort()
 })
 </script>
@@ -1330,7 +1396,7 @@ onBeforeUnmount(() => {
       class="chat-backdrop"
       type="button"
       aria-label="关闭会话列表"
-      @click="sidebarOpen = false"
+      @click="closeSidebarByUser"
     />
 
     <aside v-if="sidebarOpen" class="chat-sidebar" aria-label="历史会话" @click.stop>
@@ -1829,12 +1895,30 @@ onBeforeUnmount(() => {
         </article>
       </div>
 
-      <div class="chat-composer-wrap" :class="{ 'chat-composer-wrap--welcome': !hasConversation }">
+      <div
+        class="chat-composer-wrap"
+        :class="{
+          'chat-composer-wrap--welcome': !hasConversation,
+          'is-dragging': isDraggingFiles,
+        }"
+        @dragenter="onComposerDragEnter"
+        @dragover="onComposerDragOver"
+        @dragleave="onComposerDragLeave"
+        @drop="onComposerDrop"
+      >
+        <div v-if="isDraggingFiles" class="chat-composer-drop" aria-live="polite">
+          <FileUp :size="20" />
+          <span>松开即可添加到本次提问</span>
+        </div>
         <div v-if="isUploadingAttachment || attachments.length" class="chat-attachments" aria-live="polite">
           <span v-if="isUploadingAttachment">正在解析附件…</span>
           <span v-for="attachment in attachments" :key="attachment.id" class="chat-attachment">
-            {{ attachment.filename }}（{{ Math.ceil(attachment.size / 1024) }} KB）
-            <button type="button" :aria-label="`移除待发送附件 ${attachment.filename}`" :disabled="isResponding" @click="removeAttachment(attachment)">×</button>
+            <Paperclip :size="13" />
+            <span class="chat-attachment__name">{{ attachment.filename }}</span>
+            <em>{{ Math.ceil(attachment.size / 1024) }} KB</em>
+            <button type="button" :aria-label="`移除待发送附件 ${attachment.filename}`" :disabled="isResponding" @click="removeAttachment(attachment)">
+              <X :size="15" />
+            </button>
           </span>
         </div>
         <p v-if="attachmentError" class="attachment-error" role="alert">{{ attachmentError }}</p>
@@ -3612,10 +3696,30 @@ button {
   }
 }
 .chat-composer-wrap {
+  position: relative;
   width: min(920px, calc(100% - 48px));
   flex: 0 0 auto;
   margin: 0 auto;
   padding: 0 0 16px;
+}
+.chat-composer-wrap.is-dragging .chat-composer {
+  border-color: var(--color-brand);
+  box-shadow: 0 8px 24px rgba(111, 26, 35, 0.14);
+}
+.chat-composer-drop {
+  position: absolute;
+  inset: -6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--color-brand);
+  border-radius: 24px;
+  background: rgba(251, 236, 238, 0.92);
+  color: var(--color-brand);
+  font-size: 14px;
+  pointer-events: none;
 }
 .chat-composer-wrap--welcome {
   margin-top: 12px;
@@ -3709,23 +3813,55 @@ button {
 .chat-attachments {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
-  background: #fff;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 4px;
   font-size: 12px;
 }
 .chat-attachment {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  background: var(--chat-soft);
+  max-width: 100%;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+  background: #f7f2f3;
+  color: #4a4448;
+  font-size: 12px;
 }
-.chat-attachment button { border: 0; color: var(--color-brand); background: transparent; font-size: 18px; }
+.chat-attachment__name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-attachment em {
+  color: #a99fa4;
+  font-size: 11px;
+  font-style: normal;
+}
+.chat-attachment button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #a99fa4;
+  background: transparent;
+  cursor: pointer;
+}
+.chat-attachment button:hover {
+  background: #f0dfe2;
+  color: var(--color-brand);
+}
+.chat-attachment button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .attachment-error { margin: 0 16px 12px; color: #991826; font-size: 12px; }
 .attachment-note { margin: 0 16px 12px; color: var(--chat-muted); font-size: 11px; }
 .chat-composer__submit {

@@ -80,6 +80,7 @@ app = FastAPI(title="亿心通", docs_url=None, redoc_url=None, lifespan=lifespa
 install_error_handlers(app)
 for module in (auth, org, chat, documents, messages, cases, manage_api):
     app.include_router(module.router)
+app.include_router(chat.history_router)
 
 
 @app.get("/api/v1/health")

@@ -17,6 +17,10 @@ from backend.core.config import settings
 from backend.core.db import execute, fetch_all, fetch_one
 from backend.core.util import new_id, now_iso
 
+# 发信时上传的附件先落在 chat_documents，但不算「AI 生成的文档」，
+# 用这个伪会话 id 区分，并在「我的文档」列表里排除。
+MESSAGE_UPLOAD_SCOPE = "message-upload"
+
 
 async def save(
     conn: AsyncConnection,
@@ -72,8 +76,9 @@ async def list_for_user(
     else:
         rows = await fetch_all(
             conn,
-            "SELECT * FROM chat_documents WHERE user_id=:uid ORDER BY created_at DESC LIMIT 200",
-            {"uid": user_id},
+            "SELECT * FROM chat_documents WHERE user_id=:uid AND conversation_id<>:scope "
+            "ORDER BY created_at DESC LIMIT 200",
+            {"uid": user_id, "scope": MESSAGE_UPLOAD_SCOPE},
         )
     return [_view(row) for row in rows]
 

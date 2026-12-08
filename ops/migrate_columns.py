@@ -23,6 +23,9 @@ from backend.core.db import db, execute, fetch_all
 # (表, 列, 列定义)
 COLUMNS: list[tuple[str, str, str]] = [
     ("local_cases", "source", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    # 对话软删除：用户删除后只在界面隐藏，库里保留备查
+    ("chat_conversations", "deleted_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    ("chat_messages", "deleted_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
 ]
 
 
