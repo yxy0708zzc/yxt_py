@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import { createPinia } from 'pinia'
@@ -15,11 +15,14 @@ vi.mock('../../api/chat', async (load) => ({
   askAgent: (...args: unknown[]) => askAgent(...args),
 }))
 vi.mock('../../api/chatHistory', () => ({
-  saveChatSnapshot: vi.fn().mockResolvedValue(undefined),
-  loadLocalChatSnapshot: vi.fn().mockResolvedValue(null),
-  saveChatSnapshotOnExit: vi.fn(),
-  archiveChatMessages: vi.fn(),
-  flushArchivedMessages: vi.fn(),
+  fetchChatHistory: vi.fn().mockResolvedValue({ conversations: [], projects: [] }),
+  patchConversationRemote: vi.fn().mockResolvedValue(undefined),
+  deleteConversationRemote: vi.fn().mockResolvedValue(undefined),
+  deleteMessageRemote: vi.fn().mockResolvedValue(undefined),
+  createProjectRemote: vi.fn(),
+  renameProjectRemote: vi.fn(),
+  deleteProjectRemote: vi.fn(),
+  generateConversationTitle: vi.fn().mockResolvedValue(null),
 }))
 
 let element: HTMLElement
@@ -193,3 +196,4 @@ it('stops speaking when disabled or changing conversations', async () => {
   await nextTick()
   expect(cancel.mock.calls.length).toBeGreaterThan(calls)
 })
+

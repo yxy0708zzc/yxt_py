@@ -164,6 +164,79 @@ def compose_question(
     return f"【地区：{place}】\n{question}" if place else question
 
 
+# ---------------------------------------------------------------- 上下文压缩与起名
+
+COMPRESSION_SYSTEM = (
+    "你是对话上下文压缩器。你的唯一任务是把较早的对话与附件资料压成一段话，"
+    "供后续对话继续使用。\n"
+    "要求：\n"
+    "1. 只输出一段连贯的文字，不要分点、不要小标题、不要 Markdown、不要代码块；\n"
+    "2. 必须保留：已确认的事实与数字（人名、时间、金额、数量）、用户的诉求与限制、"
+    "已给出的结论与依据（法规名/文档名）、尚未解决的问题；\n"
+    "3. 不要加入任何新的推测或建议，不要复述寒暄；\n"
+    "4. 控制在 {limit} 字以内；宁可舍弃细节描述，也不能丢失上面四类信息。"
+)
+
+
+def compression_messages(
+    *,
+    previous: str,
+    rows: list[dict],
+    attachments: list[dict] | None = None,
+    limit_chars: int = 2000,
+) -> list[dict]:
+    """构造压缩请求：旧摘要 + 待压缩对话 + （可选）附件文本与图片。"""
+    lines: list[str] = []
+    if str(previous or "").strip():
+        lines.append("【已有摘要】\n" + str(previous).strip())
+    transcript: list[str] = []
+    for row in rows:
+        role = "用户" if row.get("role") == "user" else "助手"
+        transcript.append(f"{role}：{str(row.get('content') or '').strip()}")
+    if transcript:
+        lines.append("【待压缩对话】\n" + "\n\n".join(transcript))
+    text_blocks: list[str] = []
+    image_blocks: list[dict] = []
+    for item in attachments or []:
+        name = item.get("filename") or "附件"
+        text = str(item.get("text") or "").strip()
+        images = list(item.get("images") or [])
+        if text:
+            text_blocks.append(f"《{name}》\n{text}")
+        elif images:
+            text_blocks.append(f"《{name}》（图片，见后附；请概括其关键信息）")
+            for url in images:
+                image_blocks.append({"type": "image_url", "image_url": {"url": url}})
+    if text_blocks:
+        lines.append("【期间注入过的附件】\n" + "\n\n".join(text_blocks))
+    body = "\n\n".join(lines) or "（没有需要压缩的内容）"
+    content: list[dict] | str
+    if image_blocks:
+        content = [{"type": "text", "text": body}, *image_blocks]
+    else:
+        content = body
+    return [
+        {"role": "system", "content": COMPRESSION_SYSTEM.format(limit=limit_chars)},
+        {"role": "user", "content": content},
+    ]
+
+
+def title_messages(question: str, answer: str) -> list[dict]:
+    """用首轮问答生成一个短标题（不做工具调用，只花几十 token）。"""
+    q = str(question or "").strip()[:1500]
+    a = str(answer or "").strip()[:2500]
+    return [
+        {
+            "role": "system",
+            "content": (
+                "你给社区工作对话起标题。只输出标题本身：6–16 个汉字，"
+                "概括用户这轮要解决的事，不加引号、不加标点、不解释。"
+            ),
+        },
+        {"role": "user", "content": f"用户：{q}\n\n助手：{a}"},
+    ]
+
+
 def build_messages(
     *,
     question: str,
@@ -281,7 +354,7 @@ def build_messages(
         if not content:
             continue
         role = "assistant" if item.get("role") == "assistant" else "user"
-        messages.append({"role": role, "content": content[:4000]})
+        messages.append({"role": role, "content": content})
     user_text = compose_question(question, mode, location)
     if stats is not None:
         stats.update(

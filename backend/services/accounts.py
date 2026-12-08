@@ -543,7 +543,6 @@ _TABLES_DELETED_ON_DISMISS = (
     "org_memberships",
     "chat_messages",
     "chat_conversations",
-    "chat_snapshots",
     "conversation_digests",
     "messages",
     "qualification_requests",

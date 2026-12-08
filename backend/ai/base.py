@@ -6,7 +6,7 @@
 - `{"type":"tool", name,label,status,summary}`  工具开始/结束
 - `{"type":"document", "document": {...}}`      生成好的文档
 
-调用方（api/chat.py）负责拼正文、4000 字上限、逐片审核、取消。
+调用方（api/chat.py）负责拼正文、全局安全上限、逐片审核、取消。
 """
 
 from __future__ import annotations
@@ -32,6 +32,5 @@ class Provider(Protocol):
     ) -> AsyncIterator[Any]: ...
 
 
-MAX_OUTPUT_CHARS = 4000
 MAX_TOOL_STEPS = 6
 

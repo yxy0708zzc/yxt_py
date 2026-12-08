@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
+  ChevronDown,
   ChevronRight,
-  Files,
   FolderOpen,
   KeyRound,
   LogIn,
@@ -9,8 +9,7 @@ import {
   UserRound,
 } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
-import MyCasesPanel from '../../shared/components/cases/MyCasesPanel.vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PasswordSettings from '../../shared/components/account/PasswordSettings.vue'
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
@@ -21,6 +20,7 @@ import { qualificationDestination } from '../../shared/utils/navigationFlow'
 
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const loginTarget = computed(() => ({ path: '/login', query: { redirect: route.fullPath } }))
 const accountName = computed(() => auth.user?.username || '未登录')
 
@@ -40,15 +40,20 @@ const qualificationText = computed(() =>
   reviewState.value === 'pending' ? '查看审核' : reviewState.value === 'approved' ? '查看认证' : '资质认证',
 )
 
-const section = ref<'cases' | 'documents' | 'profile' | 'password'>(
+const section = ref<'documents' | 'profile' | 'password'>(
   route.query.tab === 'password'
     ? 'password'
     : route.query.tab === 'documents'
       ? 'documents'
-      : route.query.tab === 'cases'
-        ? 'cases'
-        : 'profile',
+      : 'profile',
 )
+
+// 旧链接 ?tab=cases 已迁到工作区「我的案例」
+function redirectLegacyCases(tab: unknown) {
+  if (tab !== 'cases') return false
+  void router.replace('/workspace/cases')
+  return true
+}
 
 // 我的文档：文档属于某一次对话，按「对话 → 文档」二级目录展示
 interface DocItem {
@@ -121,7 +126,7 @@ async function loadDocuments() {
     documentLoading.value = false
   }
 }
-function openSection(next: 'cases' | 'documents' | 'profile' | 'password') {
+function openSection(next: 'documents' | 'profile' | 'password') {
   section.value = next
   if (next === 'documents') void loadDocuments()
 }
@@ -129,14 +134,13 @@ function openSection(next: 'cases' | 'documents' | 'profile' | 'password') {
 watch(
   () => route.query.tab,
   (tab) => {
+    if (redirectLegacyCases(tab)) return
     const next =
       tab === 'password'
         ? 'password'
         : tab === 'documents'
           ? 'documents'
-          : tab === 'cases'
-            ? 'cases'
-            : 'profile'
+          : 'profile'
     if (next !== section.value) openSection(next)
   },
 )
@@ -147,6 +151,12 @@ const profileDraft = usePageDraft('profile', () => ({
   community: { ...profile.community },
 }))
 const communityFields = COMMUNITY_FIELD_LABELS
+const filledCommunity = computed(
+  () =>
+    communityFields.filter((item) =>
+      String((editDraft.community as Record<string, string>)?.[item.key] ?? '').trim(),
+    ).length,
+)
 const editDraft = profileDraft.form
 // 旧草稿里可能没有社区档案字段，补一份空结构避免模板报错
 if (!editDraft.community) editDraft.community = { ...profile.community }
@@ -172,6 +182,7 @@ interface OrgTreeLite {
 }
 
 onMounted(async () => {
+  if (redirectLegacyCases(route.query.tab)) return
   if (!auth.isLoggedIn) return
   if (section.value === 'documents') void loadDocuments()
   try {
@@ -252,15 +263,6 @@ async function saveProfile() {
           <button
             type="button"
             class="doc-nav__item"
-            :class="{ 'is-active': section === 'cases' }"
-            @click="openSection('cases')"
-          >
-            <Files :size="15" />
-            <span>我的案例</span>
-          </button>
-          <button
-            type="button"
-            class="doc-nav__item"
             :class="{ 'is-active': section === 'documents' }"
             @click="openSection('documents')"
           >
@@ -281,11 +283,7 @@ async function saveProfile() {
         </nav>
 
         <section class="doc-body">
-          <div v-if="section === 'cases'" class="doc-panel">
-            <MyCasesPanel :show-primary-action="true" />
-          </div>
-
-          <div v-else-if="section === 'documents'" class="doc-panel">
+          <div v-if="section === 'documents'" class="doc-panel">
             <p v-if="documentLoading" class="doc-docs__empty">正在加载…</p>
             <p v-else-if="!documentGroups.length" class="doc-docs__empty">
               还没有生成过文档。在对话里让智能体整理成 Word / Excel / PDF 即可。
@@ -349,18 +347,28 @@ async function saveProfile() {
                   :placeholder="field.placeholder"
                 />
               </label>
-              <details class="doc-form__group">
-                <summary>社区信息（选填，填了对话时会参考）</summary>
-                <p class="doc-form__tip">
-                  这些信息只用于让回答更贴合你所在的社区，不填也能正常使用；已填的项会在对话开始时告诉 AI。
-                </p>
-                <label v-for="item in communityFields" :key="item.key">
-                  <span>{{ item.label }}</span>
-                  <input
-                    v-model.trim="editDraft.community[item.key]"
-                    :placeholder="item.placeholder"
-                  />
-                </label>
+              <details class="doc-community">
+                <summary class="doc-community__head">
+                  <span class="doc-community__title">社区信息</span>
+                  <span class="doc-community__meta">
+                    选填 · 已填 {{ filledCommunity }}/{{ communityFields.length }}
+                  </span>
+                  <ChevronDown :size="15" class="doc-community__arrow" aria-hidden="true" />
+                </summary>
+                <div class="doc-community__body">
+                  <p class="doc-community__tip">
+                    这些信息只用于让回答更贴合你所在的社区，不填也能正常使用；已填的项会在对话开始时告诉 AI。
+                  </p>
+                  <div class="doc-community__grid">
+                    <label v-for="item in communityFields" :key="item.key" class="doc-community__field">
+                      <span>{{ item.label }}</span>
+                      <input
+                        v-model.trim="editDraft.community[item.key]"
+                        :placeholder="item.placeholder"
+                      />
+                    </label>
+                  </div>
+                </div>
               </details>
               <div class="doc-form__actions">
                 <button class="doc-save" type="submit" :disabled="saving">
@@ -551,49 +559,87 @@ async function saveProfile() {
   border-color: #e2aeb7;
   outline: 2px solid rgba(200, 22, 35, 0.12);
 }
-.doc-form__group {
+.doc-community {
   grid-column: 1 / -1;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 10px 14px 14px;
-  background: #fdfbfb;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
 }
-.doc-form__group summary {
-  cursor: pointer;
-  color: #8a3b48;
-  font-size: 13px;
-  font-weight: 600;
+.doc-community__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
   list-style: none;
+  cursor: pointer;
+  background: linear-gradient(180deg, #ffffff, #fdfbfb);
 }
-.doc-form__group summary::-webkit-details-marker {
+.doc-community__head::-webkit-details-marker {
   display: none;
 }
-.doc-form__group[open] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+.doc-community[open] .doc-community__head {
+  border-bottom: 1px solid #f1eae8;
 }
-.doc-form__group summary,
-.doc-form__tip {
-  grid-column: 1 / -1;
+.doc-community__title {
+  color: #5f2a2f;
+  font-size: 13px;
+  font-weight: 600;
 }
-.doc-form__group summary::before {
-  content: '▸';
-  margin-right: 6px;
-  display: inline-block;
+.doc-community__meta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f8f1f0;
+  color: #a2948f;
+  font-size: 11px;
+}
+.doc-community__arrow {
+  margin-left: auto;
+  color: #b09a94;
   transition: transform 0.15s ease;
 }
-.doc-form__group[open] summary::before {
-  transform: rotate(90deg);
+.doc-community[open] .doc-community__arrow {
+  transform: rotate(180deg);
 }
-.doc-form__tip {
-  margin: 8px 0 4px;
-  color: #8d8085;
+.doc-community__body {
+  padding: 2px 14px 16px;
+}
+.doc-community__tip {
+  margin: 10px 0 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fbf6f3;
+  color: #8a7a72;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.7;
 }
-.doc-form__group label {
-  margin-top: 0;
+.doc-community__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px 16px;
+}
+.doc-community__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #6d6167;
+  font-size: 12px;
+}
+.doc-community__field input {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #2a2226;
+  font-size: 13px;
+}
+.doc-community__field input::placeholder {
+  color: #c2b8bd;
+}
+.doc-community__field input:focus {
+  border-color: #e2aeb7;
+  outline: 2px solid rgba(200, 22, 35, 0.12);
 }
 .doc-form__actions {
   display: flex;
@@ -771,6 +817,14 @@ async function saveProfile() {
   .doc-nav__item {
     padding: 7px 11px;
     border: 1px solid var(--color-border);
+  }
+  /* 窄屏全部单列，避免 minmax(220px) 把内容撑出屏幕 */
+  .doc-form,
+  .doc-community__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doc-panel {
+    padding: 14px;
   }
 }
 </style>

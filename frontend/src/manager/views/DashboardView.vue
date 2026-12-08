@@ -1,106 +1,167 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  manageApi,
-  type ManageApplication,
-  type ManageOrganization,
-  type ManageOverview,
-} from '../api'
+// 概览：数字卡 + 使用趋势折线图 + 待办入口。
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { init, use, type EChartsType } from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
+import { manageApi, type ManageMetrics, type ManageOverview } from '../api'
 import { useManageStore } from '../stores'
+
+use([LineChart, GridComponent, TooltipComponent, LegendComponent, SVGRenderer])
+
+type MetricKey = keyof ManageMetrics['series']
+
+const METRICS: { key: MetricKey; label: string; color: string }[] = [
+  { key: 'logins', label: '登录次数', color: '#8a1d26' },
+  { key: 'activeUsers', label: '活跃账号', color: '#b5713c' },
+  { key: 'messages', label: '消息条数', color: '#3f6f8f' },
+  { key: 'documents', label: '文件产出', color: '#4f7d5b' },
+  { key: 'newUsers', label: '新增账号', color: '#7a5c9e' },
+  { key: 'cases', label: '案例投稿', color: '#8c6a2f' },
+]
+
+const RANGES = [
+  { days: 7, label: '近 7 天' },
+  { days: 14, label: '近 14 天' },
+  { days: 30, label: '近 30 天' },
+  { days: 90, label: '近 90 天' },
+]
 
 const store = useManageStore()
 const router = useRouter()
 const data = ref<ManageOverview | null>(null)
+const metrics = ref<ManageMetrics | null>(null)
 const loading = ref(true)
+const chartLoading = ref(true)
 const error = ref('')
 
-const organizations = ref<ManageOrganization[]>([])
-const form = reactive({ name: '', adminUsername: '', adminPassword: '', adminName: '' })
-const creating = ref(false)
-const notice = ref('')
+const rangeDays = ref(14)
+const customFrom = ref('')
+const customTo = ref('')
+const active = ref<MetricKey[]>(['logins', 'messages', 'documents'])
 
-const applications = ref<ManageApplication[]>([])
-const appNames = reactive<Record<string, string>>({})
-const appBusy = ref('')
-const pendingApplications = computed(() =>
-  applications.value.filter((item) => item.status === 'pending'),
-)
+const host = ref<HTMLDivElement | null>(null)
+let chart: EChartsType | undefined
+let observer: ResizeObserver | undefined
 
 const cards = [
-  { key: 'users', label: '账号', hint: '全部用户' },
+  { key: 'users', label: '账号', hint: '全部注册账号' },
   { key: 'organizations', label: '组织', hint: '一级组织数' },
   { key: 'conversations', label: '对话', hint: '累计会话' },
   { key: 'documents', label: '文档', hint: '累计产出' },
 ] as const
 
-async function loadOrganizations() {
-  try {
-    organizations.value = (await manageApi.organizations()).organizations
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '组织列表加载失败'
+const todos = [
+  { key: 'application', label: '使用申请', to: '/manage/reviews?tab=applications' },
+  { key: 'qualification', label: '资质核验', to: '/manage/reviews?tab=qualifications' },
+  { key: 'case', label: '案例审核', to: '/manage/reviews?tab=cases' },
+] as const
+
+const activeMetrics = computed(() => METRICS.filter((item) => active.value.includes(item.key)))
+
+function dayString(offsetDays: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function rangeParams() {
+  if (customFrom.value && customTo.value) return { from: customFrom.value, to: customTo.value }
+  return { from: dayString(1 - rangeDays.value), to: dayString(0) }
+}
+
+function pickRange(days: number) {
+  rangeDays.value = days
+  customFrom.value = ''
+  customTo.value = ''
+  void loadMetrics()
+}
+
+function applyCustom() {
+  if (!customFrom.value || !customTo.value) return
+  void loadMetrics()
+}
+
+function toggleMetric(key: MetricKey) {
+  if (active.value.includes(key)) {
+    if (active.value.length === 1) return
+    active.value = active.value.filter((item) => item !== key)
+  } else {
+    active.value = [...active.value, key]
   }
 }
 
-async function loadApplications() {
-  try {
-    applications.value = (await manageApi.applications()).applications
-    for (const item of applications.value) {
-      if (!(item.id in appNames)) appNames[item.id] = item.name || ''
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '申请列表加载失败'
+function renderChart() {
+  if (!host.value || !metrics.value) return
+  if (!chart) {
+    chart = init(host.value, undefined, { renderer: 'svg' })
+    observer = new ResizeObserver(() => chart?.resize())
+    observer.observe(host.value)
   }
+  const source = metrics.value
+  const short = source.days.map((day) => day.slice(5))
+  chart.setOption(
+    {
+      grid: { top: 28, right: 18, bottom: 26, left: 40 },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(36,31,34,0.92)',
+        borderWidth: 0,
+        textStyle: { color: '#f5f1f3', fontSize: 12 },
+      },
+      legend: { show: false },
+      xAxis: {
+        type: 'category',
+        data: short,
+        boundaryGap: false,
+        axisLine: { lineStyle: { color: '#e6dfe2' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#8a8589', fontSize: 11 },
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f4eff1' } },
+        axisLabel: { color: '#8a8589', fontSize: 11 },
+      },
+      series: activeMetrics.value.map((item) => ({
+        name: item.label,
+        type: 'line',
+        smooth: false,
+        symbol: 'circle',
+        symbolSize: 5,
+        showSymbol: source.days.length <= 31,
+        data: source.series[item.key],
+        itemStyle: { color: item.color },
+        lineStyle: { width: 2 },
+        areaStyle: { opacity: 0.08 },
+      })),
+      animationDuration: 320,
+    },
+    { notMerge: true },
+  )
 }
 
-async function refreshAll() {
-  data.value = await manageApi.overview()
-  await Promise.all([loadOrganizations(), loadApplications()])
-}
-
-async function reviewApplication(item: ManageApplication, approved: boolean) {
-  if (appBusy.value) return
-  appBusy.value = item.id
-  notice.value = ''
+async function loadMetrics() {
+  chartLoading.value = true
+  error.value = ''
   try {
-    const result = await manageApi.reviewApplication(item.id, {
-      approved,
-      username: approved ? (appNames[item.id] || item.name).trim() : undefined,
-    })
-    notice.value = approved ? `已开通账号：${result.username}` : '已拒绝该申请'
-    await refreshAll()
+    metrics.value = await manageApi.metrics(rangeParams())
+    await nextTick()
+    renderChart()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '审核失败'
+    error.value = e instanceof Error ? e.message : '趋势数据加载失败'
   } finally {
-    appBusy.value = ''
+    chartLoading.value = false
   }
 }
 
-async function submitOrganization() {
-  if (creating.value) return
-  notice.value = ''
-  creating.value = true
-  try {
-    const result = await manageApi.createOrganization({
-      name: form.name.trim(),
-      adminUsername: form.adminUsername.trim(),
-      adminPassword: form.adminPassword,
-      adminName: form.adminName.trim(),
-    })
-    notice.value = `已创建「${result.org.name}」，管理员账号：${result.admin.username}`
-    form.name = ''
-    form.adminUsername = ''
-    form.adminPassword = ''
-    form.adminName = ''
-    await refreshAll()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '创建组织失败'
-  } finally {
-    creating.value = false
-  }
-}
-
-onMounted(async () => {
+async function load() {
+  loading.value = true
   const ok = await store.ensure()
   if (!ok) {
     await router.replace('/manage/login')
@@ -108,306 +169,416 @@ onMounted(async () => {
   }
   try {
     data.value = await manageApi.overview()
-    await Promise.all([loadOrganizations(), loadApplications()])
   } catch (e) {
     error.value = e instanceof Error ? e.message : '加载失败'
   } finally {
     loading.value = false
   }
+  await loadMetrics()
+}
+
+watch(active, async () => {
+  await nextTick()
+  renderChart()
+})
+
+onMounted(load)
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  chart?.dispose()
+  chart = undefined
 })
 </script>
 
 <template>
-  <section class="manage-dashboard">
-    <header>
-      <h1>概览</h1>
-      <p>当前平台管理员：{{ store.user?.username || '—' }}</p>
+  <section class="dashboard">
+    <header class="dashboard__head">
+      <div>
+        <h1>概览</h1>
+        <p>平台管理员：{{ store.user?.username || '—' }}</p>
+      </div>
+      <div class="dashboard__ranges">
+        <button
+          v-for="item in RANGES"
+          :key="item.days"
+          type="button"
+          :class="{ 'is-active': !customFrom && rangeDays === item.days }"
+          @click="pickRange(item.days)"
+        >
+          {{ item.label }}
+        </button>
+        <span class="dashboard__custom">
+          <input v-model="customFrom" type="date" aria-label="开始日期" />
+          <i>—</i>
+          <input v-model="customTo" type="date" aria-label="结束日期" />
+          <button type="button" class="is-apply" @click="applyCustom">查询</button>
+        </span>
+      </div>
     </header>
 
-    <p v-if="loading" class="manage-state">加载中…</p>
-    <p v-else-if="error" class="manage-state is-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="dashboard__state is-error" role="alert">{{ error }}</p>
 
-    <template v-else-if="data">
-      <div class="manage-cards">
-        <article v-for="card in cards" :key="card.key" class="manage-card">
+    <template v-if="data">
+      <div class="dashboard__cards">
+        <article v-for="card in cards" :key="card.key" class="stat">
           <span>{{ card.label }}</span>
           <strong>{{ data.counts[card.key] }}</strong>
           <small>{{ card.hint }}</small>
         </article>
       </div>
 
-      <div class="manage-panels">
-        <article class="manage-panel">
-          <h2>待审核</h2>
-          <ul>
-            <li><span>账号申请</span><strong>{{ data.pending.application ?? 0 }}</strong></li>
-            <li><span>资质审核</span><strong>{{ data.pending.qualification ?? 0 }}</strong></li>
-            <li><span>案例审核</span><strong>{{ data.pending.case ?? 0 }}</strong></li>
-          </ul>
+      <article class="panel chart">
+        <header class="chart__head">
+          <div>
+            <h2>使用趋势</h2>
+            <p v-if="metrics">{{ metrics.from }} 至 {{ metrics.to }} · 按自然日统计</p>
+          </div>
+          <div class="chart__picks">
+            <button
+              v-for="item in METRICS"
+              :key="item.key"
+              type="button"
+              :class="{ 'is-on': active.includes(item.key) }"
+              :style="{ '--dot': item.color }"
+              @click="toggleMetric(item.key)"
+            >
+              <i />
+              {{ item.label }}
+            </button>
+          </div>
+        </header>
+
+        <div ref="host" class="chart__canvas" role="img" aria-label="使用趋势折线图" />
+        <p v-if="chartLoading" class="chart__state">加载中…</p>
+
+        <dl v-if="metrics" class="chart__totals">
+          <div v-for="item in activeMetrics" :key="item.key">
+            <dt>{{ item.label }}</dt>
+            <dd>{{ metrics.totals[item.key] }}</dd>
+          </div>
+        </dl>
+      </article>
+
+      <div class="dashboard__grid">
+        <article class="panel">
+          <h2>待办（{{ data.pendingTotal ?? 0 }}）</h2>
+          <RouterLink v-for="todo in todos" :key="todo.key" :to="todo.to" class="todo">
+            <span>{{ todo.label }}</span>
+            <em :class="{ 'is-zero': !(data.pending[todo.key] ?? 0) }">
+              {{ data.pending[todo.key] ?? 0 }}
+            </em>
+          </RouterLink>
+          <p class="panel__hint">通过后立即对用户生效；拒绝会附上原因并通知本人。</p>
         </article>
-        <article class="manage-panel">
+
+        <article class="panel">
           <h2>当前配置</h2>
-          <ul>
-            <li><span>模型</span><strong>{{ data.settings.model }}</strong></li>
-            <li><span>并发生成数</span><strong>{{ data.settings.concurrency }}</strong></li>
-          </ul>
+          <dl class="settings">
+            <div><dt>模型</dt><dd>{{ data.settings.model }}</dd></div>
+            <div><dt>并发生成数</dt><dd>{{ data.settings.concurrency }}</dd></div>
+          </dl>
+          <p class="panel__hint">修改配置请编辑服务端 <code>.env</code> 后重启后端。</p>
+        </article>
+
+        <article class="panel">
+          <h2>快捷入口</h2>
+          <div class="quick">
+            <RouterLink to="/manage/reviews?tab=applications">审批开户</RouterLink>
+            <RouterLink to="/manage/reviews?tab=qualifications">核验资质</RouterLink>
+            <RouterLink to="/manage/reviews?tab=cases">发布案例</RouterLink>
+            <RouterLink to="/manage/accounts">账号管理</RouterLink>
+            <RouterLink to="/manage/orgs">组织管理</RouterLink>
+          </div>
         </article>
       </div>
-
-      <article class="manage-panel manage-apps">
-        <h2>使用申请（{{ pendingApplications.length }}）</h2>
-        <p class="manage-hint">
-          通过后用申请人自填的密码建号，账号不属于任何组织；之后由组织管理员发邀请码，或直接在人员管理里分配部门。
-        </p>
-        <ul v-if="pendingApplications.length" class="manage-apps__list">
-          <li v-for="item in pendingApplications" :key="item.id">
-            <div class="manage-apps__info">
-              <strong>{{ item.name }}</strong>
-              <span>{{ item.organization || '—' }} · {{ item.phone || '—' }}</span>
-            </div>
-            <input v-model="appNames[item.id]" type="text" maxlength="64" placeholder="登录名" />
-            <button
-              type="button"
-              :disabled="appBusy === item.id"
-              @click="reviewApplication(item, true)"
-            >
-              通过
-            </button>
-            <button
-              type="button"
-              class="is-ghost"
-              :disabled="appBusy === item.id"
-              @click="reviewApplication(item, false)"
-            >
-              拒绝
-            </button>
-          </li>
-        </ul>
-        <p v-else class="manage-orgs__empty">暂无待审申请。新成员在网站「申请使用」提交后会出现在这里。</p>
-      </article>
-
-      <article class="manage-panel manage-orgs">
-        <h2>组织</h2>
-        <p class="manage-hint">新建组织会同时创建该组织的管理员账号，建好即可登录，不需要走申请审批。</p>
-        <form class="manage-form" @submit.prevent="submitOrganization">
-          <input v-model="form.name" type="text" maxlength="64" placeholder="组织名称" required />
-          <input
-            v-model="form.adminUsername"
-            type="text"
-            maxlength="64"
-            placeholder="管理员登录名"
-            required
-          />
-          <input
-            v-model="form.adminPassword"
-            type="password"
-            placeholder="初始密码（至少 6 位）"
-            required
-          />
-          <input v-model="form.adminName" type="text" maxlength="40" placeholder="管理员姓名（可选）" />
-          <button type="submit" :disabled="creating">{{ creating ? '创建中…' : '创建组织' }}</button>
-        </form>
-        <p v-if="notice" class="manage-hint is-ok">{{ notice }}</p>
-        <ul class="manage-orgs__list">
-          <li v-for="org in organizations" :key="org.id">
-            <span>{{ org.name }}</span>
-            <span class="manage-orgs__meta">
-              {{ org.adminUsername || '—' }} · {{ org.members }} 人 · {{ org.units }} 个部门
-            </span>
-          </li>
-          <li v-if="!organizations.length" class="manage-orgs__empty">还没有组织</li>
-        </ul>
-      </article>
     </template>
+    <p v-else-if="loading" class="dashboard__state">加载中…</p>
   </section>
 </template>
 
 <style scoped>
-.manage-dashboard header {
+/* 概览页样式：数字卡 / 趋势图 / 待办三栏 */
+.dashboard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 18px;
+  flex-wrap: wrap;
 }
-.manage-dashboard h1 {
+.dashboard__head h1 {
   margin: 0;
   font-size: 22px;
 }
-.manage-dashboard header p {
+.dashboard__head p {
   margin: 4px 0 0;
   color: #8a8589;
   font-size: 13px;
 }
-.manage-state {
+.dashboard__ranges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dashboard__ranges > button {
+  padding: 6px 12px;
+  border: 1px solid #e6dfe2;
+  border-radius: 8px;
+  background: #fff;
+  color: #5d565a;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.dashboard__ranges > button.is-active {
+  border-color: #8a1d26;
+  background: #8a1d26;
+  color: #fff;
+}
+.dashboard__custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid #e6dfe2;
+}
+.dashboard__custom input {
+  padding: 5px 7px;
+  border: 1px solid #e6dfe2;
+  border-radius: 7px;
+  color: #5d565a;
+  font-size: 12px;
+}
+.dashboard__custom i {
+  color: #b3aaaf;
+  font-size: 11px;
+  font-style: normal;
+}
+.dashboard__custom button.is-apply {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #2c2530;
+  color: #fff;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.dashboard__state {
   color: #8a8589;
   font-size: 14px;
 }
-.manage-state.is-error {
+.dashboard__state.is-error {
   color: #c94f63;
 }
-.manage-cards {
+.dashboard__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.manage-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 16px;
+@media (max-width: 1080px) {
+  .dashboard__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.stat {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #fff;
 }
-.manage-card span {
+.stat span {
   color: #8a8589;
   font-size: 13px;
 }
-.manage-card strong {
-  font-size: 26px;
+.stat strong {
+  font-size: 28px;
+  line-height: 1.1;
 }
-.manage-card small {
-  color: #b3aaaF;
+.stat small {
+  color: #b3aaaf;
   font-size: 12px;
 }
-.manage-panels {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
-}
-.manage-panel {
-  background: #fff;
+.panel {
+  padding: 18px;
   border-radius: 12px;
-  padding: 16px;
+  background: #fff;
 }
-.manage-panel h2 {
-  margin: 0 0 10px;
+.panel h2 {
+  margin: 0 0 12px;
   font-size: 15px;
 }
-.manage-panel ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.manage-panel li {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-bottom: 1px solid #f2eef0;
-  font-size: 14px;
-}
-.manage-panel li:last-child {
-  border-bottom: none;
-}
-.manage-hint {
-  margin: 0 0 10px;
-  color: #8a8589;
-  font-size: 12px;
-  line-height: 1.6;
-}
-.manage-hint.is-ok {
-  color: #2f8f5b;
-  margin-top: 10px;
-}
-.manage-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.manage-form input {
-  border: 1px solid #e6dfe2;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 13px;
-  min-width: 0;
-}
-.manage-form button {
-  border: none;
-  border-radius: 8px;
-  padding: 8px 14px;
-  background: #2c2530;
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
-}
-.manage-form button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.manage-orgs {
+.chart {
   margin-top: 14px;
 }
-.manage-apps__list {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.manage-apps__list li {
+.chart__head {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 0;
-  border-bottom: 1px solid #f2eef0;
 }
-.manage-apps__list li:last-child {
-  border-bottom: none;
+.chart__head h2 {
+  margin: 0;
 }
-.manage-apps__info {
+.chart__head p {
+  margin: 3px 0 0;
+  color: #a2948f;
+  font-size: 12px;
+}
+.chart__picks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chart__picks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid #e6dfe2;
+  border-radius: 999px;
+  background: #fff;
+  color: #8a8589;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chart__picks button i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9d2d5;
+}
+.chart__picks button.is-on {
+  border-color: transparent;
+  background: #f6f2f4;
+  color: #3d363a;
+}
+.chart__picks button.is-on i {
+  background: var(--dot);
+}
+.chart__canvas {
+  height: 280px;
+  margin-top: 10px;
+}
+.chart__state {
+  margin: 0;
+  color: #8a8589;
+  font-size: 12px;
+}
+.chart__totals {
+  display: flex;
+  gap: 26px;
+  flex-wrap: wrap;
+  margin: 6px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #f4eff1;
+}
+.chart__totals div {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 150px;
-  flex: 1;
 }
-.manage-apps__info span {
+.chart__totals dt {
   color: #8a8589;
   font-size: 12px;
 }
-.manage-apps__list input {
-  width: 140px;
-  border: 1px solid #e6dfe2;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
+.chart__totals dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
 }
-.manage-apps__list button {
-  border: none;
-  border-radius: 8px;
-  padding: 7px 12px;
-  background: #2c2530;
-  color: #fff;
-  font-size: 12px;
-  cursor: pointer;
+.dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  align-items: start;
 }
-.manage-apps__list button.is-ghost {
-  background: #f4eef0;
-  color: #6b626a;
+@media (max-width: 1080px) {
+  .dashboard__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-.manage-apps__list button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.manage-orgs__list {
+.panel__hint {
   margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
+  color: #8a8589;
+  font-size: 12px;
+  line-height: 1.7;
 }
-.manage-orgs__list li {
+.todo {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid #f2eef0;
+  padding: 10px 2px;
+  border-bottom: 1px solid #f4eff1;
+  color: #3d363a;
   font-size: 14px;
+  text-decoration: none;
 }
-.manage-orgs__list li:last-child {
+.todo:last-of-type {
   border-bottom: none;
 }
-.manage-orgs__meta {
-  color: #8a8589;
-  font-size: 12px;
+.todo:hover {
+  color: #8a3b48;
 }
-.manage-orgs__empty {
-  color: #8a8589;
+.todo em {
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fbeff1;
+  color: #8a3b48;
+  font-size: 12px;
+  font-style: normal;
+  text-align: center;
+}
+.todo em.is-zero {
+  background: #f4f1f2;
+  color: #a89fa3;
+}
+.settings {
+  margin: 0;
+}
+.settings div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #f4eff1;
   font-size: 13px;
+}
+.settings div:last-child {
+  border-bottom: none;
+}
+.settings dt {
+  color: #8a8589;
+}
+.settings dd {
+  margin: 0;
+  font-weight: 600;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick a {
+  padding: 8px 14px;
+  border: 1px solid #e6dfe2;
+  border-radius: 8px;
+  color: #4a4448;
+  font-size: 13px;
+  text-decoration: none;
+}
+.quick a:hover {
+  border-color: #8a3b48;
+  color: #8a3b48;
+}
+code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f4f1f2;
+  font-size: 12px;
 }
 </style>

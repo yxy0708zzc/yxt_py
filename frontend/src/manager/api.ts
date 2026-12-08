@@ -14,6 +14,7 @@ export interface ManageOverview {
     documents: number
   }
   pending: Record<string, number>
+  pendingTotal?: number
   settings: { model: string; concurrency: number }
 }
 
@@ -22,6 +23,7 @@ export interface ManageOrganization {
   name: string
   createdAt: string
   members: number
+  accounts?: number
   units: number
   adminUsername: string
 }
@@ -35,6 +37,60 @@ export interface ManageApplication {
   status: 'pending' | 'approved' | 'rejected'
   reason?: string | null
   created_at: string
+}
+
+export interface ManageQualification {
+  id: string
+  userId: string
+  username: string
+  name: string
+  status: 'pending' | 'approved' | 'rejected'
+  reason: string
+  createdAt: string
+  reviewedAt: string
+  communityId: string
+  communityName: string
+  information: Record<string, unknown>
+}
+
+export interface ManageUserCase {
+  id: string
+  userId: string
+  username: string
+  status: 'pending' | 'approved' | 'rejected'
+  reason: string
+  createdAt: string
+  updatedAt: string
+  payload: Record<string, unknown>
+}
+
+export interface ManageMetrics {
+  from: string
+  to: string
+  days: string[]
+  series: {
+    logins: number[]
+    activeUsers: number[]
+    messages: number[]
+    documents: number[]
+    newUsers: number[]
+    cases: number[]
+  }
+  totals: Record<string, number>
+}
+
+export interface ManageUser {
+  id: string
+  username: string
+  role: string
+  kind: string
+  qualification: string
+  isEnabled: boolean
+  isSuperAdmin: boolean
+  orgId: string
+  orgName: string
+  communityName: string
+  createdAt: string
 }
 
 export class ManageError extends Error {
@@ -74,6 +130,13 @@ export const manageApi = {
   logout: () => request<{ ok: boolean }>('logout', {}),
   me: () => request<{ user: PlatformAdmin }>('me'),
   overview: () => request<ManageOverview>('overview'),
+  metrics: (params: { from?: string; to?: string } = {}) => {
+    const query = new URLSearchParams()
+    if (params.from) query.set('from', params.from)
+    if (params.to) query.set('to', params.to)
+    const suffix = query.toString()
+    return request<ManageMetrics>(`metrics${suffix ? `?${suffix}` : ''}`)
+  },
   organizations: () => request<{ organizations: ManageOrganization[] }>('organizations'),
   createOrganization: (payload: {
     name: string
@@ -94,4 +157,26 @@ export const manageApi = {
       `applications/${id}/review`,
       payload,
     ),
+  qualifications: (status = 'all') =>
+    request<{ qualifications: ManageQualification[] }>(`qualifications?status=${status}`),
+  reviewQualification: (
+    id: string,
+    payload: { approved: boolean; reason?: string; communityId?: string },
+  ) => request<{ ok: boolean; status: string }>(`qualifications/${id}/review`, payload),
+  cases: (status = 'pending') => request<{ cases: ManageUserCase[] }>(`cases?status=${status}`),
+  reviewCase: (id: string, payload: { approved: boolean; reason?: string }) =>
+    request<{ ok: boolean; status: string }>(`cases/${id}/review`, payload),
+  users: (params: { q?: string; status?: string; orgId?: string } = {}) => {
+    const query = new URLSearchParams()
+    if (params.q) query.set('q', params.q)
+    if (params.status) query.set('status', params.status)
+    if (params.orgId) query.set('orgId', params.orgId)
+    const suffix = query.toString()
+    return request<{ users: ManageUser[] }>(`users${suffix ? `?${suffix}` : ''}`)
+  },
+  setUserEnabled: (id: string, enabled: boolean) =>
+    request<{ ok: boolean; enabled: boolean }>(`users/${id}/enabled`, { enabled }),
+  resetUserPassword: (id: string, password: string) =>
+    request<{ ok: boolean }>(`users/${id}/password`, { password }),
 }
+

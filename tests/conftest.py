@@ -30,7 +30,6 @@ _USER_TABLES = (
     "messages",
     "chat_conversations",
     "chat_messages",
-    "chat_snapshots",
     "conversation_digests",
     "chat_documents",
     "chat_attachments",

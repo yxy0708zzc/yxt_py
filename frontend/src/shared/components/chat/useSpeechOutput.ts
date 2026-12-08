@@ -8,7 +8,7 @@ import {
   type ChatTtsWebSocketClient,
   type Mp3MediaSourcePlayer,
 } from '../../api/chatTts'
-import { loadSpeechCapability, speechCapability } from '../../api/speechCapability'
+import { speechCapability } from '../../api/speechCapability'
 import { renderChatMarkdown } from '../../utils/chatMarkdown'
 
 const preferenceKey = 'yixintong_speech_output'
@@ -26,9 +26,8 @@ function chineseVoices() {
   return window.speechSynthesis.getVoices().filter((voice) => /^(zh|cmn)(?:-|$)/i.test(voice.lang)).map((voice) => ({ id: voiceId(voice), name: voice.name, lang: voice.lang, voice, kind: 'browser' as const }))
 }
 function cloudVoice(): SpeechVoiceOption[] {
-  const tts = speechCapability().value.tts
-  if (!tts.enabled || !tts.voiceId || !tts.voiceLabel) return []
-  return [{ id: tts.voiceId, name: tts.voiceLabel, lang: '云端', kind: 'cloud' }]
+  // 语音统一用浏览器内置合成（零下载、零费用），不再接云端 TTS。
+  return []
 }
 function isAutoplayRejection(error: unknown) {
   return error instanceof DOMException && error.name === 'NotAllowedError' ||
@@ -104,7 +103,7 @@ export function useSpeechOutput() {
     const state = startCloudResponse(buffered.shift()!, option?.kind === 'cloud' ? option.id : undefined, false)
     for (const text of buffered) appendText(state, text)
   }
-  void loadSpeechCapability().then(flushPreCapability)
+  flushPreCapability()
 
   function selectedVoice() { return voices.value.find((item) => item.id === selectedVoiceId.value)?.voice ?? voices.value.find((item) => item.kind === 'browser')?.voice ?? null }
   function selectedOption() { return voices.value.find((item) => item.id === selectedVoiceId.value) ?? voices.value[0] }

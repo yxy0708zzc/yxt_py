@@ -26,6 +26,9 @@ COLUMNS: list[tuple[str, str, str]] = [
     # 对话软删除：用户删除后只在界面隐藏，库里保留备查
     ("chat_conversations", "deleted_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
     ("chat_messages", "deleted_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    # 登录保护：连续失败 5 次锁 10 分钟
+    ("users", "failed_attempts", "INT NOT NULL DEFAULT 0"),
+    ("users", "locked_until", "VARCHAR(32) NOT NULL DEFAULT ''"),
 ]
 
 

@@ -289,6 +289,15 @@ export const useChatStore = defineStore('chat', () => {
     syncConversationMeta(conversation)
   }
 
+  /** 后端已保存的模型起名：只更新本地显示，不再回写服务端。 */
+  function applyServerTitle(id: string, title: string) {
+    const conversation = conversations.value.find((item) => item.id === id)
+    if (!conversation) return
+    const value = title.trim().slice(0, 60)
+    if (!value) return
+    conversation.title = value
+  }
+
   function togglePinned(id: string) {
     const conversation = conversations.value.find((item) => item.id === id)
     if (!conversation) return
@@ -415,6 +424,7 @@ export const useChatStore = defineStore('chat', () => {
     updateMessage,
     removeMessages,
     renameConversation,
+    applyServerTitle,
     togglePinned,
     toggleArchived,
     deleteConversation,

@@ -92,13 +92,22 @@ describe('session navigation regression', () => {
     await old
     expect(auth.user).toBeNull()
   })
-  it('failed initialization remains retryable rather than permanently anonymous', async () => {
+  it('a transient initialization failure is retried instead of leaving the user anonymous', async () => {
     const auth = useAuthStore()
     vi.mocked(localAuthRequest)
       .mockRejectedValueOnce(new TypeError('offline'))
       .mockResolvedValueOnce({ user: account })
+    await auth.initialize()
+    expect(auth.isLoggedIn).toBe(true)
+  })
+  it('failed initialization remains retryable rather than permanently anonymous', async () => {
+    const auth = useAuthStore()
+    vi.mocked(localAuthRequest)
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockRejectedValueOnce(new TypeError('offline'))
     await expect(auth.initialize()).rejects.toThrow('offline')
     expect(auth.ready).toBe(false)
+    vi.mocked(localAuthRequest).mockResolvedValueOnce({ user: account })
     await auth.initialize()
     expect(auth.isLoggedIn).toBe(true)
   })

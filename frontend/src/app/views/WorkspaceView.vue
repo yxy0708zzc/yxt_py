@@ -3,6 +3,7 @@ import {
   Bell,
   Building2,
   FileText,
+  FolderKanban,
   LogIn,
   LogOut,
   MessagesSquare,
@@ -183,6 +184,15 @@ onBeforeUnmount(() => window.removeEventListener('click', closePanels))
         >
           <Building2 :size="19" />
           <span class="ws-tip">组织架构</span>
+        </RouterLink>
+        <RouterLink
+          to="/workspace/cases"
+          class="ws-icon"
+          active-class="is-active"
+          aria-label="我的案例"
+        >
+          <FolderKanban :size="19" />
+          <span class="ws-tip">我的案例</span>
         </RouterLink>
         <RouterLink
           to="/workspace/info"

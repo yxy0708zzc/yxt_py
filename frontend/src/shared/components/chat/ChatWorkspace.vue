@@ -50,6 +50,7 @@ import {
   uploadChatAttachment,
   validateChatFile,
 } from '../../api/chatAttachments'
+import { generateConversationTitle } from '../../api/chatHistory'
 import { BUSY_MESSAGE } from '../../utils/pageRecovery'
 import { randomId } from '../../utils/randomId'
 import logoLight from '../../assets/figma/brand-logo-light.png'
@@ -182,6 +183,16 @@ const followLatest = ref(true)
 const fileInput = ref<HTMLInputElement | null>(null)
 const importInput = ref<HTMLInputElement | null>(null)
 const attachmentError = ref('')
+// 轻提示（附件超限、文本被截断等），3.5 秒自动消失
+const transientNotice = ref('')
+let transientTimer: number | undefined
+function showTransientNotice(message: string) {
+  transientNotice.value = message
+  window.clearTimeout(transientTimer)
+  transientTimer = window.setTimeout(() => {
+    transientNotice.value = ''
+  }, 3500)
+}
 const isUploadingAttachment = ref(false)
 const isResponding = ref(false)
 // 当前正在生成的 assistant 消息，用于在流式/工具调用期间持续显示进度
@@ -456,11 +467,19 @@ const lastUserMessageId = computed(() => {
   }
   return ''
 })
-// 工具调用轨迹默认折叠成一行，点开才展开每一步
+// 工具调用：未结束时展开，回答结束自动折叠；用户点过之后以手动状态为准
 const expandedTools = ref<Record<string, boolean>>({})
 
 function isToolsOpen(message: ChatMessage) {
-  return expandedTools.value[message.id] === true
+  const manual = expandedTools.value[message.id]
+  if (manual !== undefined) return manual
+  return message.status === 'streaming' || message.status === 'sending'
+}
+
+function runningToolLabel(message: ChatMessage) {
+  const running = message.tools?.find((item) => item.status === 'start')
+  if (running) return `调用${running.label}`
+  return `工具调用 · ${message.tools?.length ?? 0} 步`
 }
 
 function toggleTools(message: ChatMessage) {
@@ -666,27 +685,27 @@ async function uploadAttachments(files: File[]) {
   attachmentError.value = ''
   isUploadingAttachment.value = true
   const conversation = ensureAttachmentConversation()
-  if ((conversation.attachments?.length || 0) + files.length > 10) {
+  if ((conversation.attachments?.length || 0) + files.length > 12) {
     isUploadingAttachment.value = false
-    attachmentError.value = '每个会话最多上传 10 个附件。'
+    showTransientNotice('这段对话的附件数量已达上限。')
     return
   }
   try {
     for (const file of files) {
       const invalid = validateChatFile(file)
       if (invalid) {
-        attachmentError.value = invalid
+        showTransientNotice(invalid)
         continue
       }
       if ((conversation.attachments || []).reduce((sum, item) => sum + item.size, 0) + file.size > 25 * 1024 * 1024) {
-        attachmentError.value = '当前会话附件总量不能超过 25 MB。'
+        showTransientNotice('当前对话附件总量不能超过 25 MB。')
         break
       }
       try {
         const attachment = await uploadChatAttachment(file, conversation.id, conversation.sessionId)
         chatStore.setAttachments(conversation.id, [...(conversation.attachments || []), attachment])
       } catch (error) {
-        attachmentError.value = error instanceof Error ? error.message : '附件上传失败。'
+        showTransientNotice(error instanceof Error ? error.message : '附件上传失败。')
       }
     }
   } finally {
@@ -911,6 +930,10 @@ async function runAssistant(
       onVision(stats: ChatVisionStats) {
         chatStore.updateMessage(conversation.id, assistantMessage.id, { vision: stats })
       },
+      onAttachmentNotice(items) {
+        const names = items.map((item) => `《${item.filename}》`).join('、')
+        showTransientNotice(`${names}内容较长，本次只读取了前 ${items[0]?.chars || 16384} 字。`)
+      },
       onDocument(document) {
         const current = activeConversation.value?.messages.find(
           (item) => item.id === assistantMessage.id,
@@ -973,6 +996,14 @@ async function runAssistant(
       content: content || (storedMessage?.questions ? '' : '暂未收到回复，请稍后重试。'),
       status: 'done',
     })
+    // 首轮回答结束后让模型起名（后端保存，不覆盖用户改名）
+    if (conversation.messages.filter((item) => item.role === 'user').length <= 1) {
+      void generateConversationTitle(conversation.id)
+        .then((title) => {
+          if (title) chatStore.applyServerTitle(conversation.id, title)
+        })
+        .catch(() => {})
+    }
     if (content && activeConversation.value?.id === conversation.id) {
       if (!speechOutput.cloudActive.value) {
         speechOutput.speak(content)
@@ -1773,7 +1804,7 @@ onBeforeUnmount(() => {
                 @click="toggleTools(message)"
               >
                 <Wrench :size="11" aria-hidden="true" />
-                <span class="tool-trail__label">工具调用 · {{ message.tools.length }} 步</span>
+                <span class="tool-trail__label">{{ runningToolLabel(message) }}</span>
                 <span
                   v-if="message.tools.some((item) => item.status === 'start')"
                   class="tool-chip__dot"
@@ -1788,9 +1819,9 @@ onBeforeUnmount(() => {
                   class="tool-chip"
                   :class="{ 'tool-chip--running': tool.status === 'start' }"
                 >
-                  <span class="tool-chip__label">{{ tool.label }}</span>
+                  <template v-if="tool.status === 'start'">调用{{ tool.label }}</template>
+                  <template v-else>{{ tool.summary || tool.label }}</template>
                   <span v-if="tool.status === 'start'" class="tool-chip__dot" aria-hidden="true" />
-                  <span v-else-if="tool.summary" class="tool-chip__summary">{{ tool.summary }}</span>
                 </span>
               </div>
             </div>
@@ -1910,6 +1941,9 @@ onBeforeUnmount(() => {
           <FileUp :size="20" />
           <span>松开即可添加到本次提问</span>
         </div>
+        <p v-if="transientNotice" class="chat-transient-notice" role="status">
+          {{ transientNotice }}
+        </p>
         <div v-if="isUploadingAttachment || attachments.length" class="chat-attachments" aria-live="polite">
           <span v-if="isUploadingAttachment">正在解析附件…</span>
           <span v-for="attachment in attachments" :key="attachment.id" class="chat-attachment">
@@ -3863,6 +3897,17 @@ button {
   cursor: not-allowed;
 }
 .attachment-error { margin: 0 16px 12px; color: #991826; font-size: 12px; }
+/* 轻提示：不占布局高度变化过大，3.5 秒后自动消失 */
+.chat-transient-notice {
+  margin: 0 16px 8px;
+  padding: 6px 12px;
+  border: 1px solid #e8d3c8;
+  border-radius: 10px;
+  background: #fdf6f1;
+  color: #7a4a2f;
+  font-size: 12px;
+  line-height: 1.6;
+}
 .attachment-note { margin: 0 16px 12px; color: var(--chat-muted); font-size: 11px; }
 .chat-composer__submit {
   display: flex;

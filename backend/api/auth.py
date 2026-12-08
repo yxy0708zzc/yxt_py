@@ -10,16 +10,20 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from backend.core.config import settings
 from backend.core.db import db, execute, fetch_all, fetch_one
 from backend.core.errors import fail
 from backend.core.security import (
     COOKIE_NAME,
+    clear_login_failures,
     create_session,
     current_user,
     destroy_session,
     destroy_user_sessions,
     hash_password,
+    lock_remaining_seconds,
     optional_user,
+    register_login_failure,
     require_permission,
     user_view,
     validate_origin,
@@ -67,11 +71,27 @@ async def login(
     if not username or not password:
         fail(400, "INVALID_CREDENTIALS", "请输入登录名和密码")
     user = await accounts.find_by_username(conn, username)
-    if not user or not verify_password(user.get("password_hash"), password):
+    if not user:
+        fail(401, "INVALID_CREDENTIALS", "登录名或密码不正确")
+    remaining = lock_remaining_seconds(user)
+    if remaining > 0:
+        minutes = max(1, (remaining + 59) // 60)
+        fail(423, "ACCOUNT_LOCKED", f"密码错误次数过多，账号已锁定，请 {minutes} 分钟后再试")
+    if not verify_password(user.get("password_hash"), password):
+        locked = await register_login_failure(conn, user)
+        await conn.commit()
+        if locked:
+            fail(
+                423,
+                "ACCOUNT_LOCKED",
+                f"密码错误次数过多，账号已锁定 {max(1, settings.yxt_login_lock_minutes)} 分钟",
+            )
         fail(401, "INVALID_CREDENTIALS", "登录名或密码不正确")
     if not int(user.get("is_enabled") or 0):
         fail(403, "ACCOUNT_DISABLED", "该账号已被停用，请联系管理员")
+    await clear_login_failures(conn, user["id"])
     token = await create_session(conn, user["id"])
+
     _set_session_cookie(response, request, token)
     await conn.commit()
     return {"user": user_view(user)}

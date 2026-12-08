@@ -19,10 +19,11 @@ import time
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Body, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from backend.ai import prompt as prompt_build
 from backend.ai import tools as ai_tools
-from backend.ai.base import MAX_OUTPUT_CHARS
 from backend.ai.client import AIClient
 from backend.ai.prompt import user_label_of
 from backend.core.config import settings
@@ -32,9 +33,8 @@ from backend.core.realtime import SSE_HEADERS, frame
 from backend.core.scheduler import scheduler
 from backend.core.security import current_user, validate_origin
 from backend.core.util import json_load, now_iso
+from backend.services import accounts, conversations
 from backend.services import attachments as attachment_service
-from backend.services import conversations
-from backend.services import accounts
 
 logger = logging.getLogger("yxt.chat")
 router = APIRouter(prefix="/api/v1", tags=["chat"])
@@ -104,6 +104,91 @@ def _user_message(_input: dict, conversation_id: str, attachments: list[dict]) -
     }
 
 
+# ---------------------------------------------------------------- 上下文压缩（异步）
+
+_running_compressions: set[str] = set()
+_COMPRESSION_MAX_IMAGES = 6
+_COMPRESSION_TEXT_PER_FILE = 4000
+
+
+async def _compression_attachments(
+    conn, user_id: str, message_ids: list[str]
+) -> list[dict]:
+    """取被压缩区间里挂过的附件，供压缩模型一起总结。"""
+    if not message_ids:
+        return []
+    rows = await attachment_service.list_by_message_ids(conn, user_id, message_ids)
+    result: list[dict] = []
+    images_left = _COMPRESSION_MAX_IMAGES
+    for row in rows:
+        text, images = await run_in_threadpool(_extract_for_compression, row, images_left)
+        images_left -= len(images)
+        if text or images:
+            result.append({"filename": row["filename"], "text": text, "images": images})
+    return result
+
+
+def _extract_for_compression(row: dict, images_left: int) -> tuple[str, list[str]]:
+    """压缩时的附件摘要：优先文字，无文字再取图（限制张数）。"""
+    text = attachment_service.extract_text(row)[:_COMPRESSION_TEXT_PER_FILE]
+    if text or images_left <= 0:
+        return text, []
+    return "", attachment_service.vision_images(row, has_text=False)[:images_left]
+
+
+def schedule_compression(
+    *, user_id: str, conversation_id: str, rows: list[dict], covered_upto: str
+) -> None:
+    """回答结束后再压缩：失败只记日志，不影响对话。"""
+    key = f"{user_id}:{conversation_id}"
+    if key in _running_compressions:
+        return
+    _running_compressions.add(key)
+    task = asyncio.create_task(
+        _compress_context(key, user_id, conversation_id, rows, covered_upto)
+    )
+    # 防止任务被垃圾回收带走
+    _compression_tasks.add(task)
+    task.add_done_callback(_compression_tasks.discard)
+
+
+_compression_tasks: set[asyncio.Task] = set()
+
+
+async def _compress_context(
+    key: str, user_id: str, conversation_id: str, rows: list[dict], covered_upto: str
+) -> None:
+    try:
+        limit = max(400, settings.yxt_context_digest_chars)
+        async with db.connect() as conn:
+            digest = await conversations.read_digest(conn, user_id, conversation_id)
+            attachments = await _compression_attachments(
+                conn, user_id, [row["id"] for row in rows]
+            )
+        text = ""
+        try:
+            client = AIClient()
+            messages = prompt_build.compression_messages(
+                previous=(digest or {}).get("text", ""),
+                rows=rows,
+                attachments=attachments,
+                limit_chars=limit,
+            )
+            text = await client.complete(messages, max_tokens=8192, temperature=0.3)
+        except Exception as error:  # noqa: BLE001 - 压缩失败退回抽取式
+            logger.warning("context compression failed: %s", error)
+        if not text.strip():
+            text = conversations.merge_digest((digest or {}).get("text", ""), rows)
+        text = text.strip()[:limit]
+        async with db.connect() as conn:
+            await conversations.save_digest(conn, user_id, conversation_id, text, covered_upto)
+            await conn.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("context compression task crashed")
+    finally:
+        _running_compressions.discard(key)
+
+
 @router.post("/chat/stream")
 async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> StreamingResponse:
     validate_origin(request)
@@ -120,6 +205,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
         asked_questions: list[dict] = []
         asked_card: dict[str, Any] | None = None
         assistant_saved = False
+        usage_stats: dict[str, int] = {}
         try:
             async with db.connect() as conn:
                 previous = await conversations.message_exists(
@@ -164,6 +250,9 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                             {
                                 "filename": record["filename"],
                                 "text": text,
+                                "textChars": len(text),
+                                # 达到单文件上限即为被截断：前端据此提示用户
+                                "truncated": len(text) >= attachment_service.MAX_TEXT_CHARS,
                                 # 图片 / 扫描件 PDF 没有文字层时，压缩后交给视觉模型
                                 "images": images,
                                 # 扫描件总页数：用于告诉用户“只分析了前 N 页”
@@ -195,16 +284,14 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     [data["user_message_id"], data["assistant_message_id"]],
                 )
                 digest = await conversations.read_digest(conn, user["id"], data["conversation_id"])
-                planned = conversations.plan_context(rows, digest)
-                if planned["digest"]:
-                    await conversations.save_digest(
-                        conn,
-                        user["id"],
-                        data["conversation_id"],
-                        planned["digest"]["text"],
-                        planned["digest"]["coveredUpto"],
-                    )
-                digest_text = (planned["digest"] or {}).get("text") or (digest or {}).get("text") or ""
+                # 附件文本与摘要都会占上下文，先估算进去再决定是否压缩
+                extra_tokens = sum(
+                    conversations.estimate_tokens(str(item.get("text") or ""))
+                    for item in [*excerpts, *prior_attachments]
+                )
+                planned = conversations.plan_context(rows, digest, extra_tokens=extra_tokens)
+                digest_text = (digest or {}).get("text") or ""
+                compress_job = planned.get("compress")
 
                 ctx = {
                     "user": user,
@@ -242,12 +329,20 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                             if await request.is_disconnected():
                                 raise ApiError(499, "CLIENT_CANCELLED", "已取消")
                             if isinstance(chunk, str):
-                                output += chunk
-                                yield frame({"type": "delta", "delta": chunk})
+                                room = max(1000, settings.yxt_ai_max_output_chars) - len(output)
+                                if room <= 0:
+                                    continue
+                                piece = chunk[:room]
+                                output += piece
+                                yield frame({"type": "delta", "delta": piece})
                                 continue
                             if not isinstance(chunk, dict):
                                 continue
                             kind = chunk.get("type")
+                            if kind == "usage":
+                                usage_stats["prompt"] = int(chunk.get("prompt_tokens") or 0)
+                                usage_stats["completion"] = int(chunk.get("completion_tokens") or 0)
+                                continue
                             if kind == "progress":
                                 yield frame(
                                     {"type": "progress", "stage": "tool", "message": chunk.get("message", "")}
@@ -289,10 +384,15 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     )
                     else {}
                 )
+                truncated_files = [
+                    {"filename": item.get("filename"), "chars": item.get("textChars", 0)}
+                    for item in excerpts
+                    if item.get("truncated")
+                ]
                 assistant = {
                     "id": data["assistant_message_id"],
                     "role": "assistant",
-                    "content": output[:MAX_OUTPUT_CHARS],
+                    "content": output[: max(1000, settings.yxt_ai_max_output_chars)],
                     "status": "done",
                     "createdAt": stamp,
                     "updatedAt": stamp,
@@ -303,11 +403,31 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                     **({"questions": asked_card} if asked_card else {}),
                 }
                 await conversations.save_message(conn, user["id"], data["conversation_id"], assistant)
-                await conversations.save_conversation(
-                    conn, user["id"], {**conversation, "updatedAt": stamp}
-                )
+                meta = {
+                    **conversation,
+                    "updatedAt": stamp,
+                    "contextTokens": usage_stats.get("prompt", 0),
+                    "contextEstimated": planned.get("estimatedTokens", 0),
+                }
+                if usage_stats.get("prompt"):
+                    meta["lastPromptTokens"] = usage_stats["prompt"]
+                await conversations.save_conversation(conn, user["id"], meta)
                 assistant_saved = True
-                yield frame({"type": "done", **vision_out})
+                yield frame(
+                    {
+                        "type": "done",
+                        **vision_out,
+                        **({"attachmentText": truncated_files} if truncated_files else {}),
+                    }
+                )
+                # 压缩在回答结束后异步执行，不拖慢本轮；下一轮生效。
+                if compress_job and not asked_card:
+                    schedule_compression(
+                        user_id=user["id"],
+                        conversation_id=data["conversation_id"],
+                        rows=compress_job["rows"],
+                        covered_upto=compress_job["coveredUpto"],
+                    )
         except ApiError as error:
             if error.status == 499:
                 return
@@ -424,6 +544,37 @@ async def patch_chat_conversation(request: Request, body: dict[str, Any]) -> dic
     if payload is None:
         fail(404, "CONVERSATION_NOT_FOUND", "会话不存在")
     return {"conversation": payload}
+
+
+@history_router.post("/api/local-auth/chat/conversations/{conversation_id}/title")
+async def generate_chat_title(request: Request) -> dict:
+    """用首轮问答让模型起一个短标题（异步调用，失败不影响对话）。"""
+    validate_origin(request)
+    user = await current_user(request)
+    conversation_id = request.path_params["conversation_id"]
+    async with db.connect() as conn:
+        if await conversations.auto_title_target(conn, user["id"], conversation_id) is None:
+            return {"title": None, "skipped": True}
+        question, answer = await conversations.first_exchange(
+            conn, user["id"], conversation_id
+        )
+    if not question:
+        return {"title": None, "skipped": True}
+    try:
+        client = AIClient()
+        text = await client.complete(
+            prompt_build.title_messages(question, answer), max_tokens=2048, temperature=0.2
+        )
+    except Exception as error:  # noqa: BLE001 - 起名失败保留原首句标题
+        logger.warning("auto title failed: %s", error)
+        return {"title": None, "skipped": False}
+    if not str(text or "").strip():
+        # 思考型模型可能把额度全用在 reasoning 上：退回首句截断
+        text = " ".join(question.split())[:16]
+    async with db.connect() as conn:
+        title = await conversations.save_auto_title(conn, user["id"], conversation_id, text)
+        await conn.commit()
+    return {"title": title, "skipped": title is None}
 
 
 @history_router.delete("/api/local-auth/chat/conversations/{conversation_id}")

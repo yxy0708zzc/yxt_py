@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
   is_super_admin TINYINT(1)   NOT NULL DEFAULT 0,
   is_enabled     TINYINT(1)   NOT NULL DEFAULT 1,
   permissions    JSON         NULL,
+  -- 登录保护：连续失败次数与锁定截止时间（'' = 未锁定）
+  failed_attempts INT         NOT NULL DEFAULT 0,
+  locked_until   VARCHAR(32)  NOT NULL DEFAULT '',
   created_at     VARCHAR(32)  NOT NULL,
   updated_at     VARCHAR(32)  NOT NULL,
   PRIMARY KEY (id),
@@ -136,14 +139,6 @@ CREATE TABLE IF NOT EXISTS chat_projects (
   deleted_at VARCHAR(32) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
   KEY chat_projects_user (user_id, updated_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- 旧版前端会整包上传会话快照，保留一张表承接
-CREATE TABLE IF NOT EXISTS chat_snapshots (
-  user_id    VARCHAR(36) NOT NULL,
-  payload    JSON        NOT NULL,
-  updated_at VARCHAR(32) NOT NULL,
-  PRIMARY KEY (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 上下文压缩摘要：covered_upto 指向已被压缩到的最后一条消息 id

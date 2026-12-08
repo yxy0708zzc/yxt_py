@@ -88,6 +88,8 @@ export interface AskAgentOptions {
   onQuestion?: (card: ChatQuestionCard) => void
   /** 本轮视觉附件统计（哪些图/页真正送进了模型） */
   onVision?: (stats: ChatVisionStats) => void
+  /** 附件文本达到单文件上限被截断（用于轻提示） */
+  onAttachmentNotice?: (items: { filename: string; chars: number }[]) => void
   /** 用户对上一轮问题卡片的回答，随本次请求一起回传 */
   answers?: ChatAnswer[]
 }
@@ -156,6 +158,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         status?: string
         summary?: string
         vision?: ChatVisionStats
+        attachmentText?: { filename: string; chars: number }[]
       }
       if (event.type === 'progress' && typeof event.message === 'string') {
         options.onProgress?.(event.message)
@@ -198,6 +201,8 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         completed = true
         if (event.vision && typeof event.vision.imagesUsed === 'number')
           options.onVision?.({ ...event.vision })
+        if (Array.isArray(event.attachmentText) && event.attachmentText.length)
+          options.onAttachmentNotice?.(event.attachmentText)
       }
       if (event.type === 'delta' && typeof event.delta === 'string') {
         output += event.delta

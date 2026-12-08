@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { CheckCheck, Inbox, Mail, Paperclip, Send, Trash2, X } from 'lucide-vue-next'
+import { CheckCheck, Inbox, Paperclip, PenLine, Send, Trash2, X } from 'lucide-vue-next'
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
 import { useAuthStore } from '../../shared/stores/auth'
@@ -36,12 +36,6 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const MAX_FILES = 5
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const FILE_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv', 'txt', 'md', 'json', 'png', 'jpg', 'jpeg', 'webp']
-
-const tabs = computed(() => [
-  { key: 'inbox' as const, label: '收信', icon: Inbox, count: store.unreadCount },
-  { key: 'sent' as const, label: '已发送', icon: Send, count: 0 },
-  { key: 'compose' as const, label: '发信', icon: Mail, count: 0 },
-])
 
 const visible = computed(() => (filter.value === 'unread' ? store.unread : store.items))
 
@@ -250,22 +244,52 @@ onMounted(() => {
 <template>
   <main class="messages-page">
     <aside class="messages-side">
+      <header class="messages-side__head">
+        <span class="messages-side__eyebrow">站内消息</span>
+        <h1>信箱</h1>
+      </header>
+
       <button
-        v-for="tab in tabs"
-        :key="tab.key"
         type="button"
-        class="messages-side__item"
-        :class="{ 'is-active': view === tab.key }"
-        @click="switchView(tab.key)"
+        class="messages-side__compose"
+        :class="{ 'is-active': view === 'compose' }"
+        @click="switchView('compose')"
       >
-        <component :is="tab.icon" :size="15" />
-        <span>{{ tab.label }}</span>
-        <em
-          v-if="tab.key === 'inbox' && tab.count"
-          class="messages-side__count"
-          >{{ tab.count > 99 ? '99+' : tab.count }}</em
-        >
+        <PenLine :size="15" />
+        写站内信
       </button>
+
+      <p class="messages-side__label">文件夹</p>
+      <nav class="messages-side__nav" aria-label="信箱文件夹">
+        <button
+          type="button"
+          class="messages-side__item"
+          :class="{ 'is-active': view === 'inbox' }"
+          @click="switchView('inbox')"
+        >
+          <Inbox :size="16" />
+          <span>收件箱</span>
+          <em v-if="store.unreadCount" class="messages-side__count">
+            {{ store.unreadCount > 99 ? '99+' : store.unreadCount }}
+          </em>
+        </button>
+        <button
+          type="button"
+          class="messages-side__item"
+          :class="{ 'is-active': view === 'sent' }"
+          @click="switchView('sent')"
+        >
+          <Send :size="16" />
+          <span>已发送</span>
+        </button>
+      </nav>
+
+      <footer class="messages-side__foot">
+        <p class="messages-side__stat">
+          <strong>{{ store.unreadCount }}</strong> 封未读
+        </p>
+        <p class="messages-side__hint">站内信仅在本系统内可见</p>
+      </footer>
     </aside>
 
     <section class="messages-body">
@@ -394,7 +418,7 @@ onMounted(() => {
         <div v-else class="messages-empty">
           <Send :size="28" />
           <p>还没有发送过消息</p>
-          <small>在左侧「发信」里按部门群发站内消息。</small>
+          <small>在左侧「写站内信」里按部门群发站内消息。</small>
         </div>
       </template>
 
@@ -408,7 +432,13 @@ onMounted(() => {
           @dragleave="onDragLeave"
           @drop="onDrop"
         >
-          <h2>发信</h2>
+          <header class="compose-head">
+            <div>
+              <h2>写站内信</h2>
+              <p>按部门群发，收件人在「收件箱」里查看</p>
+            </div>
+            <span class="compose-picked">已选 {{ form.depts.length }} 个部门</span>
+          </header>
           <div class="compose-field">
             <span class="compose-label">收件部门</span>
             <div class="compose-depts">
@@ -430,7 +460,7 @@ onMounted(() => {
             <span class="compose-label">标题</span>
             <input v-model="form.subject" type="text" maxlength="60" placeholder="不超过 60 字" />
           </label>
-          <label class="compose-field">
+          <label class="compose-field compose-field--body">
             <span class="compose-label">正文</span>
             <textarea
               v-model="form.body"
@@ -495,21 +525,67 @@ onMounted(() => {
   display: grid;
   height: 100%;
   min-height: 0;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 196px minmax(0, 1fr);
   background: #fbfafb;
 }
 .messages-side {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 18px 10px;
+  gap: 6px;
+  padding: 18px 12px 14px;
   border-right: 1px solid var(--color-border);
   background: #fff;
+}
+.messages-side__head {
+  padding: 2px 8px 6px;
+}
+.messages-side__eyebrow {
+  display: block;
+  color: #a2948f;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.messages-side__head h1 {
+  margin: 2px 0 0;
+  color: var(--color-ink, #322a28);
+  font-size: 19px;
+  font-weight: 650;
+}
+.messages-side__compose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-brand, #821d12);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.messages-side__compose:hover {
+  filter: brightness(1.08);
+}
+.messages-side__compose.is-active {
+  box-shadow: 0 0 0 2px #f3d9d5 inset;
+}
+.messages-side__label {
+  margin: 10px 8px 2px;
+  color: #a2948f;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.messages-side__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .messages-side__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 9px 12px;
   border: 0;
   border-radius: 10px;
@@ -538,6 +614,26 @@ onMounted(() => {
   font-size: 10px;
   font-style: normal;
   line-height: 16px;
+}
+.messages-side__foot {
+  margin-top: auto;
+  padding: 12px 8px 2px;
+  border-top: 1px solid #f1eae8;
+}
+.messages-side__stat {
+  margin: 0 0 3px;
+  color: #6b626a;
+  font-size: 12px;
+}
+.messages-side__stat strong {
+  color: var(--color-brand, #821d12);
+  font-size: 15px;
+}
+.messages-side__hint {
+  margin: 0;
+  color: #a2948f;
+  font-size: 11px;
+  line-height: 1.6;
 }
 .messages-body {
   min-width: 0;
@@ -773,19 +869,52 @@ onMounted(() => {
 }
 .messages-compose {
   display: flex;
-  max-width: 680px;
+  width: 100%;
+  max-width: none;
+  min-height: min(640px, calc(100vh - 190px));
+  box-sizing: border-box;
   flex-direction: column;
   gap: 16px;
-  padding: 22px;
+  padding: 24px 26px;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(42, 34, 38, 0.05);
 }
-.messages-compose h2 {
-  margin: 0;
+.compose-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f1eae8;
+}
+.compose-head h2 {
+  margin: 0 0 3px;
   color: #2a2226;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
+}
+.compose-head p {
+  margin: 0;
+  color: #a2948f;
+  font-size: 12px;
+}
+.compose-picked {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fdf3f4;
+  color: var(--color-brand, #821d12);
+  font-size: 11px;
+}
+.compose-field--body {
+  flex: 1;
+  min-height: 0;
+}
+.compose-field--body textarea {
+  flex: 1;
+  min-height: 260px;
+  resize: vertical;
 }
 .compose-field {
   display: flex;
@@ -840,11 +969,21 @@ onMounted(() => {
 }
 .compose-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #f1eae8;
+}
+.compose-actions::before {
+  content: '发送后立即出现在对方收件箱';
+  margin-right: auto;
+  color: #a2948f;
+  font-size: 11px;
 }
 .compose-actions button {
-  height: 34px;
-  padding: 0 22px;
+  height: 36px;
+  padding: 0 26px;
   border: 0;
   border-radius: 999px;
   background: linear-gradient(135deg, #a40011, #c81623);
@@ -860,6 +999,52 @@ onMounted(() => {
   outline: 2px dashed var(--color-brand);
   outline-offset: 6px;
   background: #fff7f8;
+}
+@media (max-width: 760px) {
+  .messages-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .messages-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .messages-side__head {
+    width: 100%;
+    padding: 0 4px 2px;
+  }
+  .messages-side__head h1 {
+    font-size: 16px;
+  }
+  .messages-side__label,
+  .messages-side__foot {
+    display: none;
+  }
+  .messages-side__compose {
+    padding: 7px 12px;
+  }
+  .messages-side__nav {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .messages-side__item {
+    padding: 7px 10px;
+  }
+  .messages-body {
+    padding: 14px 14px 28px;
+  }
+  .messages-compose {
+    min-height: 0;
+    padding: 16px;
+  }
+  .compose-actions::before {
+    display: none;
+  }
 }
 .compose-uploading {
   margin-left: 6px;

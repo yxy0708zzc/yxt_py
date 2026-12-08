@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -13,11 +13,14 @@ vi.mock('../../api/chat', async (load) => ({
   askAgent: (...args: unknown[]) => askAgent(...args),
 }))
 vi.mock('../../api/chatHistory', () => ({
-  saveChatSnapshot: vi.fn(),
-  loadLocalChatSnapshot: vi.fn().mockResolvedValue(null),
-  saveChatSnapshotOnExit: vi.fn(),
-  archiveChatMessages: vi.fn(),
-  flushArchivedMessages: vi.fn(),
+  fetchChatHistory: vi.fn().mockResolvedValue({ conversations: [], projects: [] }),
+  patchConversationRemote: vi.fn().mockResolvedValue(undefined),
+  deleteConversationRemote: vi.fn().mockResolvedValue(undefined),
+  deleteMessageRemote: vi.fn().mockResolvedValue(undefined),
+  createProjectRemote: vi.fn(),
+  renameProjectRemote: vi.fn(),
+  deleteProjectRemote: vi.fn(),
+  generateConversationTitle: vi.fn().mockResolvedValue(null),
 }))
 
 let element: HTMLElement
@@ -81,3 +84,4 @@ it('does not offer a service retry for a safety refusal', async () => {
   await nextTick()
   expect([...element.querySelectorAll('button')].some((button) => button.textContent?.includes('重试回答'))).toBe(false)
 })
+

@@ -34,9 +34,31 @@ class Settings(BaseSettings):
     yxt_ai_base_url: str = "https://api.deepseek.com/v1"
     yxt_ai_api_key: str = ""
     yxt_ai_model: str = "deepseek-flash"
-    yxt_ai_max_tokens: int = 8192
+    yxt_ai_max_tokens: int = 16384
     yxt_ai_timeout_ms: int = 120000
     yxt_ai_temperature: float = 0.7
+    # 单条回答的安全上限（仅防上游异常，不参与正常截断）
+    yxt_ai_max_output_chars: int = 32768
+
+    # ---------- 上下文预算与压缩 ----------
+    # 模型窗口 1M，这里按 256K token 作为「喂给模型的上下文预算」。
+    yxt_context_budget_tokens: int = 262144
+    # 用到预算的 75% 就触发压缩，给工具结果与附件留余量。
+    yxt_context_compress_ratio: float = 0.75
+    # 压缩后保留最近几条原始消息（一问一答算两条）。
+    yxt_context_keep_recent: int = 3
+    # 压缩摘要的长度上限（一段话）。
+    yxt_context_digest_chars: int = 2000
+    # 全局第一条消息注入上下文时的字符上限。
+    yxt_context_first_chars: int = 4000
+
+    # ---------- 附件额度（按整段对话累计）----------
+    yxt_attachment_files_per_conversation: int = 12
+    yxt_attachment_images_per_conversation: int = 12
+
+    # ---------- 登录保护 ----------
+    yxt_login_max_attempts: int = 5
+    yxt_login_lock_minutes: int = 10
 
     # ---------- 生成槽 ----------
     yxt_chat_concurrency: int = 5

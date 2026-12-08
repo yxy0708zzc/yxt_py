@@ -20,7 +20,18 @@ const auth = useAuthStore()
 const { isLoggedIn } = storeToRefs(auth)
 const loginOpen = ref(true)
 
+// embedded = 嵌入「我的案例」右侧面板：不跳转路由，用事件交回父组件
+const props = withDefaults(
+  defineProps<{ embedded?: boolean; editCaseId?: string | null }>(),
+  { embedded: false, editCaseId: null },
+)
+const emit = defineEmits<{
+  (event: 'close'): void
+  (event: 'saved', id?: string): void
+}>()
+
 const editId = computed(() => {
+  if (props.editCaseId) return props.editCaseId
   const v = route.query.edit
   return typeof v === 'string' && v ? v : null
 })
@@ -182,9 +193,14 @@ async function submit() {
     caseDraft.clear()
     if (disposed || auth.user?.id !== owner) return
     submitted.value = true
+    if (props.embedded) {
+      returnTimer = setTimeout(() => {
+        if (!disposed) emit('saved', isEdit.value ? editId.value ?? undefined : undefined)
+      }, 900)
+      return
+    }
     returnTimer = setTimeout(() => {
-      // 个人案例库已并入工作区信息页（/workspace/info?tab=cases）
-      if (!disposed) void router.replace({ name: 'workspace-info', query: { tab: 'cases' } })
+      if (!disposed) void router.replace({ name: 'workspace-cases' })
     }, 1400)
   } catch (e) {
     error.value = e instanceof Error ? e.message : '提交失败，请重试'
@@ -195,6 +211,10 @@ async function submit() {
 
 function cancel() {
   clearTimeout(returnTimer)
+  if (props.embedded) {
+    emit('close')
+    return
+  }
   if (typeof route.query.returnTo === 'string') {
     void router.replace(listReturnDestination(route.query.returnTo))
     return
@@ -202,16 +222,18 @@ function cancel() {
   const back = router.options.history.state.back
   if (
     typeof back === 'string' &&
-    ['/cases', '/my/cases', '/profile'].includes(back.split(/[?#]/)[0] || '')
+    ['/cases', '/my/cases', '/profile', '/workspace/cases'].includes(back.split(/[?#]/)[0] || '')
   )
     router.back()
-  else router.push({ name: 'cases' })
+  else router.push({ name: 'workspace-cases' })
 }
 </script>
 
 <template>
-  <section class="case-upload page-container">
-    <button type="button" class="case-upload__back" @click="cancel">← 返回案例库</button>
+  <section class="case-upload page-container" :class="{ 'case-upload--embedded': embedded }">
+    <button v-if="!embedded" type="button" class="case-upload__back" @click="cancel">
+      ← 返回案例库
+    </button>
 
     <h1 class="case-upload__title">{{ isEdit ? '编辑我的案例' : '上传我的案例' }}</h1>
 
@@ -244,7 +266,7 @@ function cancel() {
       <div v-if="submitted" class="case-upload__success" role="status">
         <p class="case-upload__success-title">已提交审核</p>
         <p class="case-upload__success-desc">
-          案例已提交，审核通过后将进入公共案例库展出。正在跳转个人案例管理…
+          {{ embedded ? '案例已提交，审核通过后将进入公共案例库展出。' : '案例已提交，审核通过后将进入公共案例库展出。正在跳转个人案例管理…' }}
         </p>
       </div>
 
@@ -354,6 +376,22 @@ function cancel() {
 .case-upload {
   max-width: 760px;
   padding-block: 48px 96px;
+}
+
+/* 嵌入「我的案例」右侧面板：去掉页面级留白，标题左对齐 */
+.case-upload--embedded {
+  max-width: none;
+  padding: 0 0 24px;
+}
+.case-upload--embedded .case-upload__back {
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--chat-muted, #7b6f6b);
+}
+.case-upload--embedded .case-upload__title {
+  margin: 0 0 18px;
+  font-size: 20px;
+  text-align: left;
 }
 
 .case-upload__back {

@@ -16,7 +16,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 import httpx
 
-from backend.ai.base import MAX_OUTPUT_CHARS, MAX_TOOL_STEPS
+from backend.ai.base import MAX_TOOL_STEPS
 from backend.ai.prompt import build_messages
 from backend.core.config import settings
 from backend.core.errors import ApiError
@@ -115,6 +115,7 @@ class AIClient:
             body = {
                 "model": self.model,
                 "stream": True,
+                "stream_options": {"include_usage": True},
                 "max_tokens": self.max_tokens,
                 "temperature": self.temperature,
                 "messages": messages,
@@ -141,15 +142,20 @@ class AIClient:
                         continue
                     if chunk.get("error"):
                         raise ApiError(502, "AI_UPSTREAM_ERROR", "模型服务返回错误")
+                    usage = chunk.get("usage")
+                    if isinstance(usage, dict):
+                        yield {
+                            "type": "usage",
+                            "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+                            "completion_tokens": int(usage.get("completion_tokens") or 0),
+                            "total_tokens": int(usage.get("total_tokens") or 0),
+                        }
                     delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
                     piece = delta.get("content")
                     if isinstance(piece, str) and piece:
                         content += piece
-                        room = MAX_OUTPUT_CHARS - emitted
-                        if room > 0:
-                            out = piece[:room]
-                            emitted += len(out)
-                            yield out
+                        emitted += len(piece)
+                        yield piece
                     for item in delta.get("tool_calls") or []:
                         index = item.get("index", 0)
                         slot = calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
@@ -240,6 +246,46 @@ class AIClient:
                 )
             if finished:
                 return
+
+    async def complete(
+        self,
+        messages: list[dict],
+        *,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> str:
+        """非流式补全：用于上下文压缩、会话起名这类短任务。"""
+        self.ensure_configured()
+        body = {
+            "model": self.model,
+            "stream": False,
+            "max_tokens": max_tokens or self.max_tokens,
+            "temperature": temperature if temperature is not None else self.temperature,
+            "messages": messages,
+        }
+        timeout = httpx.Timeout(self.timeout, connect=15.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            try:
+                response = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            except httpx.HTTPError as error:
+                raise ApiError(502, "AI_UNREACHABLE", f"无法连接模型服务：{error}") from error
+        if response.status_code >= 400:
+            detail = response.text[:200]
+            code = 503 if response.status_code in (401, 403) else 502
+            raise ApiError(code, "AI_UPSTREAM_ERROR", f"模型服务返回 {response.status_code}：{detail}")
+        payload = response.json()
+        choices = payload.get("choices") or []
+        if not choices:
+            return ""
+        message = choices[0].get("message") or {}
+        return str(message.get("content") or "").strip()
 
 
 def create_client() -> AIClient:

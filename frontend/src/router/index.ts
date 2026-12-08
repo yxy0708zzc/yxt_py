@@ -54,11 +54,9 @@ const router = createRouter({
       meta: { title: '案例库' },
     },
     {
-      // 案例库模块新增（feature/cases）：上传须在 :id 之前注册，避免被动态段吞掉
+      // 上传已并入工作区：保留旧链接重定向（案例浏览仍留在公开站点）
       path: '/cases/upload',
-      name: 'case-upload',
-      component: () => import('../site/views/CaseUploadView.vue'),
-      meta: { title: '上传我的案例' },
+      redirect: (to) => ({ path: '/workspace/cases/upload', query: to.query }),
     },
     {
       path: '/cases/:id',
@@ -186,6 +184,19 @@ const router = createRouter({
           component: () => import('../app/views/WorkspaceInfoView.vue'),
           meta: { title: '个人信息' },
         },
+        {
+          // 案例相关工作（新建/编辑）统一在工作区内，浏览仍在 /cases
+          path: 'cases/upload',
+          name: 'case-upload',
+          component: () => import('../site/views/CaseUploadView.vue'),
+          meta: { title: '新建案例' },
+        },
+        {
+          path: 'cases',
+          name: 'workspace-cases',
+          component: () => import('../app/views/MyCasesView.vue'),
+          meta: { title: '我的案例' },
+        },
       ],
     },
     {
@@ -231,6 +242,24 @@ const router = createRouter({
           name: 'manage-dashboard',
           component: () => import('../manager/views/DashboardView.vue'),
           meta: { title: '概览' },
+        },
+        {
+          path: 'reviews',
+          name: 'manage-reviews',
+          component: () => import('../manager/views/ReviewsView.vue'),
+          meta: { title: '审核中心' },
+        },
+        {
+          path: 'accounts',
+          name: 'manage-accounts',
+          component: () => import('../manager/views/AccountsView.vue'),
+          meta: { title: '账号管理' },
+        },
+        {
+          path: 'orgs',
+          name: 'manage-orgs',
+          component: () => import('../manager/views/OrgsView.vue'),
+          meta: { title: '组织管理' },
         },
       ],
     },

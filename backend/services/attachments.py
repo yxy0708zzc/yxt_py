@@ -7,12 +7,14 @@
   图片与扫描件 PDF 没有文字层，改为压缩后以 image_url 交给多模态模型（原文件不动）。
 - 压缩副本缓存在 attachments/thumbs/，长边 1024、JPEG q80，扫描件按 150 DPI 渲染前 5 页。
 
-限制（与 Node 版一致）：单会话最多 10 个、合计 25 MiB。
+限制（整段对话累计，不是单轮）：
+- 附件总数 10 个、图片 12 张、合计 25 MiB（已绑定的历史附件也计数）。
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -22,6 +24,7 @@ from backend.core.errors import fail
 from backend.core.util import new_id, now_iso
 
 MAX_FILES_PER_CONVERSATION = 10
+MAX_IMAGES_PER_CONVERSATION = 12
 MAX_CONVERSATION_BYTES = 25 * 1024 * 1024
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_EXT = {
@@ -80,6 +83,24 @@ async def list_for_conversation(
     return [_view(row) for row in rows]
 
 
+async def conversation_usage(
+    conn: AsyncConnection, user_id: str, conversation_id: str
+) -> dict:
+    """整段对话已占用的额度：已上传（不论是否已发送）的附件数、图片数、总字节。"""
+    rows = await fetch_all(
+        conn,
+        "SELECT ext,size FROM chat_attachments WHERE user_id=:uid AND conversation_id=:cid "
+        "AND status IN ('ready','bound')",
+        {"uid": user_id, "cid": conversation_id},
+    )
+    images = sum(1 for row in rows if row["ext"] in IMAGE_EXTS)
+    return {
+        "files": len(rows),
+        "images": images,
+        "bytes": sum(int(row["size"] or 0) for row in rows),
+    }
+
+
 async def upload(
     conn: AsyncConnection,
     *,
@@ -106,11 +127,23 @@ async def upload(
     if len(content) > MAX_FILE_BYTES:
         fail(413, "FILE_TOO_LARGE", "单个附件不能超过 10 MB")
 
-    existing = await list_for_conversation(conn, user_id, conversation_id)
-    if len(existing) + 1 > MAX_FILES_PER_CONVERSATION:
-        fail(400, "TOO_MANY_ATTACHMENTS", "每个会话最多上传 10 个附件")
-    if sum(item["size"] for item in existing) + len(content) > MAX_CONVERSATION_BYTES:
-        fail(413, "SESSION_ATTACHMENTS_TOO_LARGE", "当前会话附件总量不能超过 25 MB")
+    usage = await conversation_usage(conn, user_id, conversation_id)
+    max_files = max(1, settings.yxt_attachment_files_per_conversation)
+    max_images = max(1, settings.yxt_attachment_images_per_conversation)
+    if usage["files"] + 1 > max_files:
+        fail(
+            400,
+            "TOO_MANY_ATTACHMENTS",
+            f"这段对话最多上传 {max_files} 个附件，目前已用 {usage['files']} 个",
+        )
+    if ext in IMAGE_EXTS and usage["images"] + 1 > max_images:
+        fail(
+            400,
+            "TOO_MANY_IMAGES",
+            f"这段对话最多上传 {max_images} 张图片，目前已用 {usage['images']} 张",
+        )
+    if usage["bytes"] + len(content) > MAX_CONVERSATION_BYTES:
+        fail(413, "SESSION_ATTACHMENTS_TOO_LARGE", "当前对话附件总量不能超过 25 MB")
 
     attachment_id = new_id()
     (attachments_dir() / f"{attachment_id}.{ext}").write_bytes(content)
@@ -146,6 +179,22 @@ async def find(conn: AsyncConnection, user_id: str, attachment_id: str) -> dict 
         conn,
         "SELECT * FROM chat_attachments WHERE id=:id AND user_id=:uid",
         {"id": attachment_id, "uid": user_id},
+    )
+
+
+async def list_by_message_ids(
+    conn: AsyncConnection, user_id: str, message_ids: list[str]
+) -> list[dict]:
+    """按消息 id 批量取回挂在其上的附件（上下文压缩时用）。"""
+    if not message_ids:
+        return []
+    marks = ",".join(f":m{i}" for i in range(len(message_ids)))
+    params: dict[str, Any] = {f"m{i}": value for i, value in enumerate(message_ids)}
+    params["uid"] = user_id
+    return await fetch_all(
+        conn,
+        f"SELECT * FROM chat_attachments WHERE user_id=:uid AND message_id IN ({marks})",
+        params,
     )
 
 

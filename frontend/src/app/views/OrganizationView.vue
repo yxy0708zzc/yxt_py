@@ -563,8 +563,12 @@ function onViewportPointerUp(event: PointerEvent) {
 }
 
 function onWheel(event: WheelEvent) {
+  // 只有双指缩放（浏览器把它报成 ctrl+wheel）才缩放树；
+  // 普通滚轮与双指上下/左右滑动保持浏览器默认行为，滚动整个页面。
+  if (!event.ctrlKey && !event.metaKey) return
+  event.preventDefault()
   const delta = Math.max(-240, Math.min(240, event.deltaY))
-  applyZoom(zoom.value * Math.exp(-delta * 0.0014), event.clientX, event.clientY)
+  applyZoom(zoom.value * Math.exp(-delta * 0.01), event.clientX, event.clientY)
 }
 
 /* ---------- 拖动卡片（仅本地布局偏移，不影响组织关系） ---------- */
@@ -837,7 +841,7 @@ watch(loading, (value) => {
         @pointermove="onViewportPointerMove"
         @pointerup="onViewportPointerUp"
         @pointercancel="onViewportPointerUp"
-        @wheel.prevent="onWheel"
+        @wheel="onWheel"
       >
         <div
           class="org-canvas"
