@@ -318,7 +318,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                         user_label=user_label_of(user),
                         attachments=excerpts,
                         prior=prior_attachments,
-                        tools=ai_tools.CHAT_TOOLS,
+                        tools=await ai_tools.build_chat_tools(conn),
                         run_tool=run_tool,
                         signal=None,
                         profile=profile_data,
@@ -356,7 +356,27 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                 }
                                 if chunk.get("summary"):
                                     record["summary"] = str(chunk["summary"])
-                                tool_calls.append(record)
+                                if record["status"] == "done":
+                                    # 收尾事件回填到同名的进行中调用上：
+                                    # 持久化后同一次调用只留一条记录（历史里不再出现成对的“调用/结果”）
+                                    target = next(
+                                        (
+                                            item
+                                            for item in reversed(tool_calls)
+                                            if item.get("name") == name
+                                            and item.get("status") == "start"
+                                        ),
+                                        None,
+                                    )
+                                    if target is None:
+                                        tool_calls.append(record)
+                                    else:
+                                        target["status"] = "done"
+                                        if record.get("summary"):
+                                            target["summary"] = record["summary"]
+                                        record = target
+                                else:
+                                    tool_calls.append(record)
                                 yield frame({"type": "tool", **record})
                                 if name == "ask_user" and chunk.get("status") == "start":
                                     args = chunk.get("args") or {}

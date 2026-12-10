@@ -267,3 +267,16 @@ CREATE TABLE IF NOT EXISTS community_lights (
   created_at   VARCHAR(32) NOT NULL,
   PRIMARY KEY (community_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS guides (
+  id           VARCHAR(64)  NOT NULL,
+  name         VARCHAR(120) NOT NULL,
+  category     VARCHAR(40)  NOT NULL DEFAULT '通用',
+  applies_when VARCHAR(255) NOT NULL DEFAULT '',
+  keywords     JSON         NULL,
+  content      MEDIUMTEXT   NOT NULL,
+  enabled      TINYINT(1)   NOT NULL DEFAULT 1,
+  updated_at   VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (id),
+  KEY guides_category (category, enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

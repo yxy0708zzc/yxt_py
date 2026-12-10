@@ -4,7 +4,7 @@
 write_xlsx / write_pdf / send_bulk_message / finish_task。
 
 三个资料库各一个查询入口，全部写在本文件：
-- 指导文档：md 文件，按编号整篇读；
+- 指导文档：MySQL `guides`，按编号整篇读；
 - 案例库：MySQL `local_cases`，关键词/分类检索；
 - 法律库：MySQL `laws`，关键词/分类检索，一次带回命中条文段落。
 
@@ -67,16 +67,19 @@ _SECTION_SCHEMA = {
     "required": ["heading"],
 }
 
+GUIDE_TOOL_HEAD = (
+    "读取内部指导文档全文（工作规范，是本系统对流程、时限、材料要求的唯一权威来源）。\n"
+    "只要回答涉及具体流程步骤、分级时限、材料清单、答复口径，就必须先读对应文档。\n"
+    "一次只读一篇。可用文档：\n"
+)
+
 CHAT_TOOLS: list[dict] = [
     {
         "type": "function",
         "function": {
             "name": "read_guide",
-            "description": (
-                "读取内部指导文档全文（工作规范，是本系统对流程、时限、材料要求的唯一权威来源）。\n"
-                "只要回答涉及具体流程步骤、分级时限、材料清单、答复口径，就必须先读对应文档。\n"
-                "一次只读一篇。可用文档：\n" + guides.catalog_text()
-            ),
+            # 清单来自数据库，随请求拼接，见 build_chat_tools()
+            "description": GUIDE_TOOL_HEAD,
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -285,6 +288,32 @@ CHAT_TOOLS: list[dict] = [
 ]
 
 
+async def build_chat_tools(conn: Any = None) -> list[dict]:
+    """返回本次请求用的工具列表：read_guide 的描述里带上数据库当前的文档清单。
+
+    清单会随 `guides` 表变化，所以每次请求前刷新一次（一次小查询），
+    改库/新增文档不重启也能立刻出现在工具描述里。
+    """
+    await guides.refresh(conn)
+    catalog = guides.catalog_text()
+    built: list[dict] = []
+    for item in CHAT_TOOLS:
+        function = item["function"]
+        if function["name"] == "read_guide":
+            built.append(
+                {
+                    **item,
+                    "function": {
+                        **function,
+                        "description": GUIDE_TOOL_HEAD + (catalog or "（目录为空，暂无可用文档）"),
+                    },
+                }
+            )
+        else:
+            built.append(item)
+    return built
+
+
 # ---------------------------------------------------------------- 资料库检索
 # 三个库的查询逻辑都写在这里，新增资料库照此增加一个 _search_xxx() 即可。
 
@@ -490,13 +519,13 @@ async def run_tool(name: str, args: dict[str, Any], ctx: dict) -> dict:
     conn = ctx["conn"]
 
     if name == "read_guide":
-        guide = guides.read_guide(str(args.get("id") or ""))
+        guide = await guides.read_guide(conn, str(args.get("id") or ""))
         if not guide:
             return {
                 "ok": False,
                 "payload": {
                     "error": "没有这篇指导文档",
-                    "available": [item["id"] for item in guides.index()],
+                    "available": guides.catalog_ids(),
                 },
             }
         return {"ok": True, "summary": f"已读取《{guide['name']}》", "payload": guide}

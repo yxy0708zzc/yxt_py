@@ -48,7 +48,9 @@ function guardClick(event: MouseEvent) {
     if (url.origin !== window.location.origin) return
     // href 带部署 base（/yixintong/chat），而 router 路径不带，先剥离再判断。
     const path = stripAppBase(url.pathname)
-    if (path.startsWith('/login') || isPublicPath(path)) return
+    // /manage 是平台管理员的独立会话（yxt_platform），不能被用户登录守卫拦下来，
+    // 否则「管理员登录」会被改写成 /login?redirect=/manage/login，看起来点了没反应。
+    if (path.startsWith('/login') || path.startsWith('/manage') || isPublicPath(path)) return
     event.preventDefault()
     event.stopPropagation()
     requestLogin(path + url.search + url.hash)

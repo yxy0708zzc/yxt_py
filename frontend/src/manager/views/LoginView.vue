@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useManageStore } from '../stores'
 
@@ -9,6 +9,11 @@ const username = ref('')
 const password = ref('')
 const error = ref('')
 const submitting = ref(false)
+
+// 管理员会话（yxt_platform，8 小时）仍然有效时直接进后台，不用重复输密码
+onMounted(async () => {
+  if (await store.ensure()) await router.replace('/manage')
+})
 
 async function submit() {
   if (submitting.value) return

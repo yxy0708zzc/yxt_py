@@ -13,8 +13,6 @@
 配置全部来自 backend.core.config.settings（全项目唯一读 .env 的地方）；
 TLS 证书配置为空时走 HTTP，非空且文件不存在时自动生成自签证书到 data/tls/
 （浏览器首次访问需点「继续前往」）。
-
-双击根目录 dev.bat 等价于 `python ops/dev.py`。
 """
 
 from __future__ import annotations

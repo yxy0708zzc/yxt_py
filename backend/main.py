@@ -20,7 +20,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from backend.api import auth, cases, chat, documents, messages, org
+from backend.api import auth, cases, chat, documents, messages, org, site
+from backend.ai import guides
 from backend.core.config import settings
 from backend.core.db import db
 from backend.core.errors import install_error_handlers
@@ -70,6 +71,8 @@ async def lifespan(_: FastAPI):
     settings.documents_path.mkdir(parents=True, exist_ok=True)
     await db.init_schema(settings.schema_path)
     logger.info("schema ready: %s", settings.schema_path)
+    # 指导文档的书名清单拼在工具描述里，启动时从库里载入一次
+    logger.info("guides loaded: %s", await guides.refresh())
     try:
         yield
     finally:
@@ -78,7 +81,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="亿心通", docs_url=None, redoc_url=None, lifespan=lifespan)
 install_error_handlers(app)
-for module in (auth, org, chat, documents, messages, cases, manage_api):
+for module in (auth, org, chat, documents, messages, cases, site, manage_api):
     app.include_router(module.router)
 app.include_router(chat.history_router)
 

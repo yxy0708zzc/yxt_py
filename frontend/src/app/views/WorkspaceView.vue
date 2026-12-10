@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   MessagesSquare,
+  ShieldCheck,
   UserRound,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -139,6 +140,10 @@ onBeforeUnmount(() => window.removeEventListener('click', closePanels))
                 @click="closePanels"
               >
                 <FileText :size="13" /> 我的文档
+              </RouterLink>
+              <!-- 管理员走独立会话，无需退出当前账号或重输用户密码 -->
+              <RouterLink to="/manage/login" role="menuitem" @click="closePanels">
+                <ShieldCheck :size="13" /> 管理员登录
               </RouterLink>
               <button type="button" role="menuitem" @click="logout">
                 <LogOut :size="13" /> 退出登录

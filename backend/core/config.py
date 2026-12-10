@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     yxt_port: int = 8602
     yxt_static_dir: str = "../app/frontend/dist"
     yxt_data_dir: str = "./data"
+    # 对外声明的站点版本（仅用于 /api/v1/site/update 回显，不参与部署判断）
+    yxt_app_version: str = "0.0.0-local"
 
     # ---------- 数据库 ----------
     yxt_db_url: str = "mysql+aiomysql://yxt:yxt@127.0.0.1:3306/yixintong?charset=utf8mb4"
@@ -100,10 +102,6 @@ class Settings(BaseSettings):
     @property
     def schema_path(self) -> Path:
         return Path(__file__).resolve().parents[1] / "schema.sql"
-
-    @property
-    def guides_path(self) -> Path:
-        return Path(__file__).resolve().parents[1] / "content" / "guides"
 
 
 settings = Settings()

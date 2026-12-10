@@ -19,6 +19,7 @@ interface Recognition {
   onerror: ((event: RecognitionErrorEvent) => void) | null
   onend: (() => void) | null
   start(): void
+  stop(): void
   abort(): void
 }
 type RecognitionConstructor = new () => Recognition
@@ -147,6 +148,22 @@ export function useSpeechInput(draft: Ref<string>) {
     }
   }
 
+  /** 按住说话：松开时优雅收尾，让引擎把最后一句作为 final 结果吐出来。 */
+  function stop() {
+    const current = recognition
+    if (!current) return
+    interim.value = ''
+    try {
+      current.stop()
+    } catch {
+      finish(current)
+    }
+    // 个别引擎 stop 后不再触发 onend，兜底一次。
+    setTimeout(() => {
+      if (recognition === current) finish(current)
+    }, 1200)
+  }
+
   function finish(current: Recognition) {
     if (recognition !== current) return
     recognition = null
@@ -158,5 +175,5 @@ export function useSpeechInput(draft: Ref<string>) {
     current.abort()
   }
 
-  return { listening, interim, error, start, cancel }
+  return { listening, interim, error, start, stop, cancel }
 }

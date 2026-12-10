@@ -161,6 +161,10 @@ watch(
             <RouterLink to="/workspace/info?tab=info" role="menuitem">个人信息</RouterLink>
             <RouterLink to="/workspace/messages" role="menuitem">消息</RouterLink>
             <span class="account-menu__divider" />
+            <!-- 管理员入口用独立会话，不需要退出普通账号，也不再要求输入用户密码 -->
+            <RouterLink to="/manage/login" role="menuitem" @click="closeAccountMenu"
+              >管理员登录</RouterLink
+            >
             <button type="button" role="menuitem" @click="logout">退出登录</button>
           </nav>
         </div>

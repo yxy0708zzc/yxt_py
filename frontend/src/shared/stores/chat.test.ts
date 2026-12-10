@@ -1,6 +1,32 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useChatStore } from './chat'
+import { normalizeRemoteTools, useChatStore } from './chat'
+
+describe('chat tool trail history', () => {
+  it('merges paired start/done records into one finished call', () => {
+    const merged = normalizeRemoteTools([
+      { name: 'read_guide', label: '查阅指导文档', status: 'start' },
+      { name: 'read_guide', label: '查阅指导文档', status: 'done', summary: '已读取《工作规范》' },
+      { name: 'search_laws', label: '检索法律库', status: 'start' },
+      { name: 'search_laws', label: '检索法律库', status: 'done', summary: '法律库暂无条目' },
+    ])
+    expect(merged).toHaveLength(2)
+    expect(merged?.every((item) => item.status === 'done')).toBe(true)
+    expect(merged?.map((item) => item.summary)).toEqual(['已读取《工作规范》', '法律库暂无条目'])
+  })
+
+  it('treats a leftover running call as finished so old messages do not blink', () => {
+    const merged = normalizeRemoteTools([
+      { name: 'make_pdf', label: '生成 PDF 文档', status: 'start' },
+    ])
+    expect(merged).toEqual([{ name: 'make_pdf', label: '生成 PDF 文档', status: 'done' }])
+  })
+
+  it('returns undefined for empty or missing values', () => {
+    expect(normalizeRemoteTools(undefined)).toBeUndefined()
+    expect(normalizeRemoteTools([])).toBeUndefined()
+  })
+})
 
 describe('chat store', () => {
   beforeEach(() => {

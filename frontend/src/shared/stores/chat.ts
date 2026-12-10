@@ -8,6 +8,7 @@ import type {
   ChatProject,
   ChatQuestion,
   ChatQuestionCard,
+  ChatToolCall,
 } from '../types/chat'
 import {
   createProjectRemote,
@@ -43,14 +44,43 @@ function normalizeQuestions(value: unknown): ChatQuestionCard | undefined {
 
 function normalizeRemoteMessage(message: ChatMessage): ChatMessage {
   const questions = normalizeQuestions((message as { questions?: unknown }).questions)
+  const tools = normalizeRemoteTools((message as { tools?: unknown }).tools)
   const normalized: ChatMessage = { ...message }
   if (questions) normalized.questions = questions
   else delete normalized.questions
+  if (tools) normalized.tools = tools
+  else delete normalized.tools
   if (message.status === 'sending' || message.status === 'streaming') {
     normalized.status = 'stopped'
     normalized.content = message.content || '上次生成已中断。'
   }
   return normalized
+}
+
+/**
+ * 历史里的工具调用可能存成了成对的 start/done（早期版本），归一化成一个框：
+ * done 回填到同名且仍在进行的调用上，残余的 start 按已结束处理（历史消息不会再闪）。
+ */
+export function normalizeRemoteTools(value: unknown): ChatToolCall[] | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined
+  const list: ChatToolCall[] = []
+  for (const raw of value as ChatToolCall[]) {
+    const tool: ChatToolCall = { ...raw }
+    if (tool.status === 'done') {
+      // 数组里是同一批对象引用，改到就等价于改 list 里的那一条
+      const target = [...list]
+        .reverse()
+        .find((item) => item.name === tool.name && item.status === 'start')
+      if (target) {
+        target.status = 'done'
+        if (tool.summary) target.summary = tool.summary
+        continue
+      }
+    }
+    list.push(tool)
+  }
+  // 历史消息不可能还在跑：剩下的 start 一律按已结束渲染（不再闪烁）
+  return list.map((item) => (item.status === 'start' ? { ...item, status: 'done' } : item))
 }
 
 /** 后端返回的会话是裸 JSON，补齐前端渲染需要的字段。 */

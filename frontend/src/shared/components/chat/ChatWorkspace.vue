@@ -476,8 +476,19 @@ function isToolsOpen(message: ChatMessage) {
   return message.status === 'streaming' || message.status === 'sending'
 }
 
+function isStreamingMessage(message: ChatMessage) {
+  return message.status === 'streaming' || message.status === 'sending'
+}
+
+// 工具调用是否真的还在跑：状态为 start 且消息仍在生成中（历史里残留的 start 不再闪烁）
+function isToolRunning(tool: ChatToolCall, message: ChatMessage) {
+  return tool.status === 'start' && isStreamingMessage(message)
+}
+
 function runningToolLabel(message: ChatMessage) {
-  const running = message.tools?.find((item) => item.status === 'start')
+  const running = isStreamingMessage(message)
+    ? message.tools?.find((item) => item.status === 'start')
+    : undefined
   if (running) return `调用${running.label}`
   return `工具调用 · ${message.tools?.length ?? 0} 步`
 }
@@ -953,13 +964,17 @@ async function runAssistant(
         if (tool.status === 'start') {
           list.push(tool)
         } else {
-          // 结束事件回填到最近一个同名且仍在进行的调用上
+          // 结束事件回填到最近一个同名且仍在进行的调用上：一次调用只占一个框，
+          // 结束后同一个框的文案从「调用 X」变成结果摘要。
+          let matched = false
           for (let index = list.length - 1; index >= 0; index -= 1) {
             if (list[index].name === tool.name && list[index].status === 'start') {
               list[index] = { ...list[index], status: 'done', summary: tool.summary }
+              matched = true
               break
             }
           }
+          if (!matched) list.push({ ...tool, status: 'done' })
         }
         chatStore.updateMessage(conversation.id, assistantMessage.id, { tools: list })
         scrollToBottom(false, conversation.id)
@@ -1176,6 +1191,22 @@ function stopGeneration() {
   if (!requestController) return
   stoppedByUser = true
   requestController.abort()
+}
+
+// 语音输入：按住说话，松开（或移出按钮 / 取消触摸）即结束识别
+const voicePressing = ref(false)
+
+function beginVoiceInput() {
+  if (isResponding.value || voicePressing.value) return
+  voicePressing.value = true
+  speech.start()
+  if (!speech.listening.value) voicePressing.value = false
+}
+
+function endVoiceInput() {
+  if (!voicePressing.value) return
+  voicePressing.value = false
+  speech.stop()
 }
 
 // 撤回最近一轮：删掉提问与回答，并把这句输入放回输入框
@@ -1806,7 +1837,7 @@ onBeforeUnmount(() => {
                 <Wrench :size="11" aria-hidden="true" />
                 <span class="tool-trail__label">{{ runningToolLabel(message) }}</span>
                 <span
-                  v-if="message.tools.some((item) => item.status === 'start')"
+                  v-if="message.tools.some((item) => isToolRunning(item, message))"
                   class="tool-chip__dot"
                   aria-hidden="true"
                 />
@@ -1817,11 +1848,15 @@ onBeforeUnmount(() => {
                   v-for="(tool, index) in message.tools"
                   :key="`${tool.name}-${index}`"
                   class="tool-chip"
-                  :class="{ 'tool-chip--running': tool.status === 'start' }"
+                  :class="{ 'tool-chip--running': isToolRunning(tool, message) }"
                 >
-                  <template v-if="tool.status === 'start'">调用{{ tool.label }}</template>
+                  <template v-if="isToolRunning(tool, message)">调用{{ tool.label }}</template>
                   <template v-else>{{ tool.summary || tool.label }}</template>
-                  <span v-if="tool.status === 'start'" class="tool-chip__dot" aria-hidden="true" />
+                  <span
+                    v-if="isToolRunning(tool, message)"
+                    class="tool-chip__dot"
+                    aria-hidden="true"
+                  />
                 </span>
               </div>
             </div>
@@ -2054,13 +2089,24 @@ onBeforeUnmount(() => {
               </button>
               <button
                 class="speech-button"
-                :class="{ 'speech-button--listening': speech.listening.value }"
+                :class="{
+                  'speech-button--listening': speech.listening.value,
+                  'speech-button--pressing': voicePressing,
+                }"
                 type="button"
                 :disabled="isResponding"
-                :aria-label="speech.listening.value ? '取消语音输入' : '开始语音输入'"
+                :aria-label="speech.listening.value ? '松开结束语音输入' : '按住说话'"
                 :aria-pressed="speech.listening.value"
-                :title="speech.listening.value ? '取消语音输入' : '语音输入'"
-                @click="speech.listening.value ? speech.cancel() : speech.start()"
+                :title="speech.listening.value ? '松开结束语音输入' : '按住说话'"
+                @pointerdown.prevent="beginVoiceInput"
+                @pointerup="endVoiceInput"
+                @pointercancel="endVoiceInput"
+                @pointerleave="endVoiceInput"
+                @keydown.enter.prevent="beginVoiceInput"
+                @keydown.space.prevent="beginVoiceInput"
+                @keyup.enter="endVoiceInput"
+                @keyup.space="endVoiceInput"
+                @contextmenu.prevent
               >
                 <Mic :size="16" />
               </button>
@@ -3928,12 +3974,24 @@ button {
   color: var(--color-brand);
   background: #fff;
 }
+/* 按住说话：按住时不要触发页面滚动、不要选中文字 */
+.speech-button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .speech-button:hover,
 .speech-button--listening,
 .speech-output-button:hover,
 .speech-output-button[aria-pressed='true'] {
   border-color: var(--color-brand);
   background: var(--chat-soft-red);
+}
+.speech-button--pressing {
+  border-color: var(--color-brand);
+  color: #fff;
+  background: var(--color-brand);
+  transform: scale(0.94);
 }
 .speech-button:disabled {
   cursor: not-allowed;
@@ -4206,12 +4264,13 @@ button {
 }
 /* 模式选择器：默认收起，只显示当前模式；点开才列出四种 */
 .mode-picker {
+  --mode-h: 34px;
   position: relative;
   flex: 0 0 auto;
 }
 .mode-picker__trigger {
   display: inline-flex;
-  min-height: 32px;
+  min-height: var(--mode-h);
   align-items: center;
   gap: 5px;
   padding: 0 11px;
@@ -4250,16 +4309,18 @@ button {
 .mode-picker__chevron--open {
   transform: rotate(180deg);
 }
-/* 展开后向右横向滑出四个胶囊，与触发按钮同一行 */
+/* 展开后向右横向滑出四个胶囊，与触发按钮上下平齐 */
 .mode-picker__menu {
   position: absolute;
   z-index: 30;
-  bottom: 0;
+  top: 50%;
   left: calc(100% + 8px);
+  margin-top: calc(var(--mode-h) / -2);
   display: flex;
+  height: var(--mode-h);
   align-items: center;
   gap: 4px;
-  padding: 4px;
+  padding: 0 4px;
   border: 1px solid var(--chat-border);
   border-radius: 999px;
   background: #fff;
@@ -4284,7 +4345,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: calc(var(--mode-h) - 2px);
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
@@ -4579,10 +4640,10 @@ button {
     padding: 0 8px 8px;
   }
   .mode-picker {
+    --mode-h: 30px;
     max-width: 100%;
   }
   .mode-picker__trigger {
-    min-height: 30px;
     padding-inline: 10px;
     font-size: 12px;
   }
@@ -4591,7 +4652,6 @@ button {
     height: 15px;
   }
   .mode-picker__menu button {
-    height: 32px;
     padding: 0 11px;
     font-size: 12px;
   }
@@ -4639,11 +4699,14 @@ button {
     position: static;
   }
   .mode-picker__menu {
+    top: auto;
     right: 6px;
+    bottom: calc(100% + 6px);
     left: 6px;
     width: auto;
+    height: auto;
+    margin-top: 0;
     max-width: none;
-    bottom: calc(100% + 6px);
     flex-wrap: wrap;
     gap: 2px;
     padding: 6px;

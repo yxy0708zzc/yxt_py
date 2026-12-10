@@ -1,112 +1,94 @@
-"""指导文档库：给模型的"说明书书架"。
+"""指导文档库：给模型的"说明书书架"，数据存在 MySQL（与案例、法规同库）。
 
-启动时扫描 `backend/content/guides/*.md`，解析文首 front-matter：
-    ---
-    id: yishi-xieshang
-    name: 社区议事协商流程指引
-    category: 议事协商
-    when: 需要组织居民议事会、协商议事流程时
-    keywords: 议事,协商,居民
-    ---
+表结构见 `backend/schema.sql` 的 `guides`：
 
-对外只提供三个入口：
-- `catalog_text()`：每篇一行的极简目录，拼进 read_guide 的工具描述；
-- `read_guide(id)`：按编号/名称直读全文，单篇上限 4000 字；
-- `index()`：结构化目录，供管理端或调试使用。
+    id / name / category / applies_when / keywords(JSON) / content / enabled / updated_at
 
-新增一篇规范 = 放一个 .md 文件 + 重启，不需要改代码。
+设计取舍：
+- DB 是唯一运行时来源：改一篇文档 = `UPDATE guides ...`，下一次请求即生效（正文每次从库里读）；
+- `catalog()` 只是"书名清单"，启动时与每次请求前刷新到内存，
+  用于拼 `read_guide` 的工具描述（工具描述是静态 JSON，没法在模块导入时取库）；
+- 早期版本用 `backend/content/guides/*.md` 做种子，已全部入库后删除，不再有文件副本。
 """
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
+from typing import Any
 
-from backend.core.config import settings
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from backend.core.db import db, fetch_all, fetch_one
 
 MAX_GUIDE_CHARS = 4000
-_FRONT_MATTER = re.compile(r"^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$")
+
+# 内存里的"书名清单"，只用于拼工具描述
+_CATALOG: list[dict[str, Any]] = []
 
 
-def _parse(path: Path) -> dict | None:
-    try:
-        raw = path.read_text("utf-8")
-    except OSError:
-        return None
-    meta: dict[str, str] = {}
-    body = raw
-    matched = _FRONT_MATTER.match(raw)
-    if matched:
-        body = matched.group(2)
-        for line in matched.group(1).splitlines():
-            at = line.find(":")
-            if at > 0:
-                meta[line[:at].strip()] = line[at + 1 :].strip()
-    fallback = path.stem
+def _row_to_item(row: dict[str, Any]) -> dict[str, Any]:
+    keywords = row.get("keywords") or []
+    if isinstance(keywords, str):  # 兼容 JSON 列被驱动当成字符串返回的情况
+        keywords = [item for item in keywords.strip("[]").replace('"', "").split(",") if item]
     return {
-        "id": meta.get("id") or fallback,
-        "name": meta.get("name") or fallback,
-        "category": meta.get("category") or "通用",
-        "when": meta.get("when") or "",
-        "keywords": [item for item in re.split(r"[,，\s]+", meta.get("keywords", "")) if item],
-        "content": body.strip(),
+        "id": row["id"],
+        "name": row["name"],
+        "category": row.get("category") or "通用",
+        "when": row.get("applies_when") or "",
+        "keywords": [str(item) for item in keywords],
     }
 
 
-def _load() -> list[dict]:
-    root = settings.guides_path
-    if not root.is_dir():
-        return []
-    guides = [_parse(path) for path in sorted(root.glob("*.md"))]
-    return [guide for guide in guides if guide]
+async def refresh(conn: AsyncConnection | None = None) -> int:
+    """重新加载书名清单，返回篇数。传 conn 可复用当前事务。"""
+    global _CATALOG
+    if conn is None:
+        async with db.connect() as own:
+            return await refresh(own)
+    rows = await fetch_all(
+        conn,
+        "SELECT id,name,category,applies_when,keywords FROM guides "
+        "WHERE enabled=1 ORDER BY category,id",
+    )
+    _CATALOG = [_row_to_item(row) for row in rows]
+    return len(_CATALOG)
 
 
-GUIDES: list[dict] = _load()
-
-
-def index() -> list[dict]:
-    return [
-        {
-            "id": guide["id"],
-            "name": guide["name"],
-            "category": guide["category"],
-            "when": guide["when"],
-            "keywords": guide["keywords"],
-        }
-        for guide in GUIDES
-    ]
+def catalog() -> list[dict[str, Any]]:
+    return [dict(item) for item in _CATALOG]
 
 
 def catalog_text() -> str:
     return "\n".join(
         f"- {item['id']}｜{item['name']}｜适用于：{item['when'] or item['category']}"
-        for item in index()
+        for item in _CATALOG
     )
 
 
-def read_guide(guide_id: str) -> dict | None:
+def catalog_ids() -> list[str]:
+    return [item["id"] for item in _CATALOG]
+
+
+async def read_guide(conn: AsyncConnection, guide_id: str) -> dict[str, Any] | None:
+    """按编号或名称直读全文（单篇上限 4000 字）。正文每次从库里取，改库即生效。"""
     key = str(guide_id or "").strip()
     if not key:
         return None
-    lowered = key.lower()
-    guide = (
-        next((g for g in GUIDES if g["id"] == key), None)
-        or next((g for g in GUIDES if g["name"] == key), None)
-        or next((g for g in GUIDES if g["id"].lower() == lowered), None)
+    sql = (
+        "SELECT id,name,category,applies_when,keywords,content FROM guides "
+        "WHERE enabled=1 AND ({cond}) LIMIT 1"
     )
-    if not guide:
+    row = await fetch_one(conn, sql.format(cond="id=:key OR name=:key"), {"key": key})
+    if not row:
+        row = await fetch_one(conn, sql.format(cond="id=:key"), {"key": key.lower()})
+    if not row:
         return None
-    truncated = len(guide["content"]) > MAX_GUIDE_CHARS
-    content = (
-        guide["content"][:MAX_GUIDE_CHARS] + "…（后文已省略）"
-        if truncated
-        else guide["content"]
-    )
+    content = str(row.get("content") or "")
+    truncated = len(content) > MAX_GUIDE_CHARS
     return {
-        "id": guide["id"],
-        "name": guide["name"],
-        "category": guide["category"],
-        "content": content,
+        "id": row["id"],
+        "name": row["name"],
+        "category": row.get("category") or "通用",
+        "content": content[:MAX_GUIDE_CHARS] + "…（后文已省略）" if truncated else content,
         "truncated": truncated,
-        "length": len(guide["content"]),
+        "length": len(content),
     }
