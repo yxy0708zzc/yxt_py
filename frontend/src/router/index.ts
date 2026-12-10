@@ -173,10 +173,10 @@ const router = createRouter({
           meta: { title: '消息' },
         },
         {
+          // 消息详情不再单独成页：在消息页右侧就地展开（?id=），侧边栏与列表不消失
           path: 'messages/:id',
           name: 'workspace-message-detail',
-          component: () => import('../app/views/NotificationDetailView.vue'),
-          meta: { title: '消息详情' },
+          redirect: (to) => ({ path: '/workspace/messages', query: { id: String(to.params.id) } }),
         },
         {
           path: 'info',
@@ -197,6 +197,20 @@ const router = createRouter({
           component: () => import('../app/views/MyCasesView.vue'),
           meta: { title: '我的案例' },
         },
+        {
+          // 案例 / 法规 / 指导文档的原文浏览；聊天里的引用也跳到这里
+          path: 'library',
+          name: 'workspace-library',
+          component: () => import('../app/views/LibraryView.vue'),
+          meta: { title: '资料库' },
+        },
+        {
+          // 插件市场：只有平台管理员能上传，普通用户可安装/关闭
+          path: 'plugins',
+          name: 'workspace-plugins',
+          component: () => import('../app/views/PluginMarketView.vue'),
+          meta: { title: '插件市场' },
+        },
       ],
     },
     {
@@ -211,7 +225,7 @@ const router = createRouter({
     },
     {
       path: '/notifications/:id',
-      redirect: (to) => `/workspace/messages/${String(to.params.id)}`,
+      redirect: (to) => ({ path: '/workspace/messages', query: { id: String(to.params.id) } }),
     },
     {
       path: '/workspace/info/notifications',
@@ -219,7 +233,7 @@ const router = createRouter({
     },
     {
       path: '/workspace/info/notifications/:id',
-      redirect: (to) => `/workspace/messages/${String(to.params.id)}`,
+      redirect: (to) => ({ path: '/workspace/messages', query: { id: String(to.params.id) } }),
     },
     {
       path: '/my/cases',
@@ -260,6 +274,12 @@ const router = createRouter({
           name: 'manage-orgs',
           component: () => import('../manager/views/OrgsView.vue'),
           meta: { title: '组织管理' },
+        },
+        {
+          path: 'plugins',
+          name: 'manage-plugins',
+          component: () => import('../manager/views/PluginsView.vue'),
+          meta: { title: '插件市场' },
         },
       ],
     },

@@ -144,6 +144,11 @@ def _common_rules(*, user_label: str, date: str) -> str:
           ),
         "8. 能靠资料库查到的、能用“按一般情况假设”说清的，都不要问；同一话题最多连续追问两次；",
         "9. 用户对提问的回答只对本次对话有效，不要声称已存入档案或长期保存。",
+        "引用标注规则（供用户点开原文核对）：",
+        "1. 用到工具结果时，在对应句子末尾标注来源，格式固定为 [[guide:文档编号]]、[[law:法规编号]]、[[case:案例编号]]；",
+        "2. 编号只能照抄工具返回里的 id，不要自己编、不要改大小写、不要用标题代替；",
+        "3. 没有调用对应工具、或工具结果里没有这条时，不要标注；宁可写“据本地资料”，也不要留假引用；",
+        "4. 一句话只说一个来源就标一个，不要在一句话后面堆多个标记；纯寒暄、纯建议不需要标注。",
     ]
     return "\n".join(lines)
 
@@ -250,6 +255,7 @@ def build_messages(
     profile: dict | None = None,
     prior_attachments: list[dict] | None = None,
     stats: dict | None = None,
+    plugin_text: str = "",
 ) -> list[dict]:
     messages: list[dict] = [
         {"role": "system", "content": system_prompt(mode=mode, user_label=user_label)}
@@ -257,6 +263,9 @@ def build_messages(
     profile_text = profile_context(profile)
     if profile_text:
         messages.append({"role": "system", "content": profile_text})
+    plugins = str(plugin_text or "").strip()
+    if plugins:
+        messages.append({"role": "system", "content": plugins})
     summary = str(digest or "").strip()
     if summary:
         messages.append(

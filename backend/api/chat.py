@@ -26,6 +26,7 @@ from backend.ai import prompt as prompt_build
 from backend.ai import tools as ai_tools
 from backend.ai.client import AIClient
 from backend.ai.prompt import user_label_of
+from backend.api import plugins
 from backend.core.config import settings
 from backend.core.db import db
 from backend.core.errors import ApiError, fail
@@ -38,6 +39,23 @@ from backend.services import attachments as attachment_service
 
 logger = logging.getLogger("yxt.chat")
 router = APIRouter(prefix="/api/v1", tags=["chat"])
+
+# 引用标记：[[case:id]] / [[law:id]] / [[guide:id]]，id 只允许常见安全字符
+_CITATION = re.compile(r"\[\[(case|law|guide):([A-Za-z0-9_.:-]{1,64})\]\]")
+
+
+def strip_unknown_citations(text: str, allowed: set[str]) -> str:
+    """删掉模型编造（或已不在本轮工具结果里）的引用标记。
+
+    只保留本轮工具真实返回过的 id；保留下来的标记继续交给前端渲染成可点链接。
+    """
+    if not text:
+        return text
+
+    def keep_or_drop(match: re.Match[str]) -> str:
+        return match.group(0) if f"{match.group(1)}:{match.group(2)}" in allowed else ""
+
+    return _CITATION.sub(keep_or_drop, text)
 
 IDENT = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 MODES = ("对话交流", "深度分析", "方案定制", "知识问答")
@@ -202,6 +220,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
         output = ""
         documents: list[dict] = []
         tool_calls: list[dict] = []
+        allowed_refs: set[str] = set()
         asked_questions: list[dict] = []
         asked_card: dict[str, Any] | None = None
         assistant_saved = False
@@ -308,6 +327,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                 async with scheduler.slot(user["id"]):
                     deadline = settings.yxt_generation_timeout_ms / 1000
                     profile_data = await accounts.get_profile(conn, user["id"])
+                    plugin_text = await plugins.enabled_fragments(conn, user["id"])
                     vision_stats: dict[str, Any] = {}
                     stream = client.generate(
                         question=data["question"],
@@ -323,6 +343,7 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                         signal=None,
                         profile=profile_data,
                         stats=vision_stats,
+                        plugin_text=plugin_text,
                     )
                     async with asyncio.timeout(deadline):
                         async for chunk in stream:
@@ -356,6 +377,10 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                 }
                                 if chunk.get("summary"):
                                     record["summary"] = str(chunk["summary"])
+                                refs = [str(item) for item in chunk.get("refs") or []]
+                                if refs:
+                                    record["refs"] = refs
+                                    allowed_refs.update(refs)
                                 if record["status"] == "done":
                                     # 收尾事件回填到同名的进行中调用上：
                                     # 持久化后同一次调用只留一条记录（历史里不再出现成对的“调用/结果”）
@@ -374,6 +399,8 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                         target["status"] = "done"
                                         if record.get("summary"):
                                             target["summary"] = record["summary"]
+                                        if record.get("refs"):
+                                            target["refs"] = record["refs"]
                                         record = target
                                 else:
                                     tool_calls.append(record)
@@ -396,6 +423,8 @@ async def chat_stream(request: Request, body: dict[str, Any] = Body(...)) -> Str
                                 yield frame({"type": "document", "document": chunk["document"]})
 
                 stamp = now_iso()
+                # 落库前剔掉编造的引用标记（流式阶段已经发出去的文本不动，刷新后即一致）
+                output = strip_unknown_citations(output, allowed_refs)
                 vision_out = (
                     {"vision": vision_stats}
                     if any(

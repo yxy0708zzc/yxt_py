@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, Response, UploadFile
 
+from backend.api import plugins as plugin_market
 from backend.core.config import settings
 from backend.core.db import db, execute, fetch_all, fetch_one
 from backend.core.errors import fail
@@ -606,3 +608,165 @@ async def reset_user_password(
         await destroy_user_sessions(conn, user_id)
         await conn.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 插件市场（只有平台管理员能上传，内容是声明式清单，不含可执行代码）
+# ---------------------------------------------------------------------------
+
+
+@router.get("/plugins")
+async def list_plugin_packages(
+    identity: str = Depends(platform_auth.require_platform_admin),
+) -> dict:
+    async with db.connect() as conn:
+        rows = await fetch_all(
+            conn,
+            "SELECT p.id,p.slug,p.name,p.summary,p.category,p.icon,p.status,p.latest_version,"
+            "p.created_at,p.updated_at,"
+            "(SELECT COUNT(*) FROM plugin_installs i WHERE i.plugin_id=p.id) AS install_count,"
+            "(SELECT COUNT(*) FROM plugin_versions v WHERE v.plugin_id=p.id) AS version_count "
+            "FROM plugins p ORDER BY p.updated_at DESC",
+        )
+    return {
+        "plugins": [
+            {
+                "id": row["id"],
+                "slug": row["slug"],
+                "name": row["name"],
+                "summary": row["summary"],
+                "category": row["category"],
+                "icon": row["icon"],
+                "status": row["status"],
+                "version": row["latest_version"],
+                "versions": int(row["version_count"] or 0),
+                "installs": int(row["install_count"] or 0),
+                "updatedAt": row["updated_at"],
+            }
+            for row in rows
+        ],
+        "directory": str(plugin_market.plugins_root()),
+    }
+
+
+@router.post("/plugins/upload")
+async def upload_plugin_package(
+    request: Request,
+    file: UploadFile = File(...),
+    changelog: str = Form(""),
+    identity: str = Depends(platform_auth.require_platform_admin),
+) -> dict:
+    """上传 zip（根目录 manifest.json + 可选 md/图片），校验后建版本并直接上架。"""
+    validate_origin(request)
+    raw = await file.read()
+    manifest, _ = plugin_market.read_manifest_file(raw)
+    info = plugin_market.store_package(raw, manifest)
+    now = now_iso()
+    async with db.connect() as conn:
+        row = await fetch_one(conn, "SELECT id FROM plugins WHERE slug=:slug", {"slug": manifest.slug})
+        plugin_id = row["id"] if row else str(uuid.uuid4())
+        if row:
+            await execute(
+                conn,
+                "UPDATE plugins SET name=:name,summary=:summary,category=:category,icon=:icon,"
+                "latest_version=:v,status='published',updated_at=:now WHERE id=:id",
+                {
+                    "name": manifest.name,
+                    "summary": manifest.summary,
+                    "category": manifest.category,
+                    "icon": manifest.icon,
+                    "v": manifest.version,
+                    "now": now,
+                    "id": plugin_id,
+                },
+            )
+        else:
+            await execute(
+                conn,
+                "INSERT INTO plugins(id,slug,name,summary,category,icon,status,latest_version,"
+                "installs,created_at,updated_at) VALUES(:id,:slug,:name,:summary,:category,:icon,"
+                "'published',:v,0,:now,:now)",
+                {
+                    "id": plugin_id,
+                    "slug": manifest.slug,
+                    "name": manifest.name,
+                    "summary": manifest.summary,
+                    "category": manifest.category,
+                    "icon": manifest.icon,
+                    "v": manifest.version,
+                    "now": now,
+                },
+            )
+        await execute(
+            conn,
+            "REPLACE INTO plugin_versions(plugin_id,version,manifest,package_path,size,checksum,"
+            "changelog,published_at) VALUES(:pid,:v,:manifest,:path,:size,:checksum,:changelog,:now)",
+            {
+                "pid": plugin_id,
+                "v": manifest.version,
+                "manifest": json_dump(manifest.model_dump()),
+                "path": info["package_path"],
+                "size": info["size"],
+                "checksum": info["checksum"],
+                "changelog": (changelog or manifest.changelog)[:500],
+                "now": now,
+            },
+        )
+    return {
+        "ok": True,
+        "id": plugin_id,
+        "slug": manifest.slug,
+        "name": manifest.name,
+        "version": manifest.version,
+        "path": info["package_path"],
+    }
+
+
+@router.post("/plugins/{plugin_id}/publish")
+async def set_plugin_status(
+    request: Request,
+    plugin_id: str,
+    body: dict[str, Any] = Body(...),
+    identity: str = Depends(platform_auth.require_platform_admin),
+) -> dict:
+    validate_origin(request)
+    status = str(body.get("status") or "published")
+    if status not in ("published", "offline", "draft"):
+        fail(400, "INVALID_STATUS", "状态只能是 published / offline / draft")
+    async with db.connect() as conn:
+        row = await fetch_one(conn, "SELECT id FROM plugins WHERE id=:id", {"id": plugin_id})
+        if not row:
+            fail(404, "PLUGIN_NOT_FOUND", "插件不存在")
+        await execute(
+            conn,
+            "UPDATE plugins SET status=:status,updated_at=:now WHERE id=:id",
+            {"status": status, "now": now_iso(), "id": plugin_id},
+        )
+    return {"ok": True, "status": status}
+
+
+@router.get("/plugins/{plugin_id}/installs")
+async def list_plugin_installs(
+    plugin_id: str,
+    identity: str = Depends(platform_auth.require_platform_admin),
+) -> dict:
+    async with db.connect() as conn:
+        rows = await fetch_all(
+            conn,
+            "SELECT i.user_id,i.version,i.enabled,i.installed_at,u.username "
+            "FROM plugin_installs i LEFT JOIN users u ON u.id=i.user_id "
+            "WHERE i.plugin_id=:id ORDER BY i.installed_at DESC",
+            {"id": plugin_id},
+        )
+    return {
+        "installs": [
+            {
+                "userId": row["user_id"],
+                "username": row["username"] or "已删除账号",
+                "version": row["version"],
+                "enabled": bool(int(row["enabled"])),
+                "installedAt": row["installed_at"],
+            }
+            for row in rows
+        ]
+    }

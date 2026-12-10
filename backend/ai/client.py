@@ -24,6 +24,31 @@ from backend.core.errors import ApiError
 RunTool = Callable[[str, dict], Awaitable[dict]]
 
 
+def tool_refs(name: str, payload: Any) -> list[str]:
+    """把工具结果里的 id 转成可引用的 ref（`case:xxx` / `law:xxx` / `guide:xxx`）。
+
+    只给 AI 能看到的条目，供提示词要求模型照拄、也供后端剔除编造的标记。
+    """
+    if not isinstance(payload, dict):
+        return []
+    if name == "read_guide":
+        guide_id = str(payload.get("id") or "").strip()
+        return [f"guide:{guide_id}"] if guide_id else []
+    if name == "search_cases":
+        return [
+            f"case:{item['id']}"
+            for item in payload.get("cases") or []
+            if isinstance(item, dict) and item.get("id")
+        ]
+    if name == "search_laws":
+        return [
+            f"law:{item['id']}"
+            for item in payload.get("laws") or []
+            if isinstance(item, dict) and item.get("id")
+        ]
+    return []
+
+
 class AIClient:
     name = "openai-compatible"
 
@@ -91,6 +116,7 @@ class AIClient:
         profile: dict | None = None,
         prior: list[dict] | None = None,
         stats: dict | None = None,
+        plugin_text: str = "",
     ) -> AsyncIterator[Any]:
         self.ensure_configured()
         messages = build_messages(
@@ -104,6 +130,7 @@ class AIClient:
             profile=profile,
             prior_attachments=prior,
             stats=stats,
+            plugin_text=plugin_text,
         )
         emitted = 0
         use_tools = bool(tools)
@@ -226,6 +253,7 @@ class AIClient:
                     "name": call["name"],
                     "status": "done",
                     "summary": str(outcome.get("summary") or ""),
+                    "refs": tool_refs(call["name"], outcome.get("payload")),
                 }
                 if outcome.get("document"):
                     yield {"type": "document", "document": outcome["document"]}

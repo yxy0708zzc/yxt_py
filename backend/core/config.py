@@ -95,6 +95,11 @@ class Settings(BaseSettings):
         return self.data_path / "cases"
 
     @property
+    def plugins_path(self) -> Path:
+        """插件包（声明式）的落盘目录：data/plugins/<slug>/<version>/。"""
+        return self.data_path / "plugins"
+
+    @property
     def static_path(self) -> Path:
         path = Path(self.yxt_static_dir)
         return path if path.is_absolute() else (BASE_DIR / path).resolve()

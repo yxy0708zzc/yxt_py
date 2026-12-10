@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Copy,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   FileType,
@@ -73,7 +74,7 @@ import {
   type ChatVisionStats,
   type PlanCustomization,
 } from '../../types/chat'
-import { appPath } from '../../utils/appPath'
+import { appPath, stripAppBase } from '../../utils/appPath'
 import { formatPlanCustomization } from '../../utils/planCustomization'
 import CustomPlanDrawer from './CustomPlanDrawer.vue'
 import MarkdownMessage from './MarkdownMessage.vue'
@@ -498,6 +499,29 @@ function toggleTools(message: ChatMessage) {
     ...expandedTools.value,
     [message.id]: !isToolsOpen(message),
   }
+}
+
+// 资料库引用：`case:ID` / `law:ID` / `guide:ID` → 资料库原文页
+function refHref(ref: string) {
+  const [kind, ...rest] = ref.split(':')
+  const id = rest.join(':')
+  const tab = kind === 'case' ? 'cases' : kind === 'law' ? 'laws' : 'guides'
+  return `/workspace/library?tab=${tab}&id=${encodeURIComponent(id)}`
+}
+
+function openRef(ref: string) {
+  if (!ref) return
+  void router.push(refHref(ref))
+}
+
+// 正文里的引用角标：拦下来做站内跳转，不新开标签页、不丢草稿
+function onCiteClick(event: MouseEvent) {
+  const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a.chat-cite')
+  if (!link) return
+  const href = link.getAttribute('href')
+  if (!href) return
+  event.preventDefault()
+  void router.push(stripAppBase(href))
 }
 
 // 复制消息正文：优先用剪贴板 API，非安全上下文回退到临时 textarea
@@ -969,7 +993,12 @@ async function runAssistant(
           let matched = false
           for (let index = list.length - 1; index >= 0; index -= 1) {
             if (list[index].name === tool.name && list[index].status === 'start') {
-              list[index] = { ...list[index], status: 'done', summary: tool.summary }
+              list[index] = {
+                ...list[index],
+                status: 'done',
+                summary: tool.summary,
+                ...(tool.refs?.length ? { refs: tool.refs } : {}),
+              }
               matched = true
               break
             }
@@ -1422,6 +1451,7 @@ onMounted(() => {
   window.addEventListener('pointermove', onSidebarResize)
   window.addEventListener('pointerup', endSidebarResize)
   window.addEventListener('resize', syncSidebarWithViewport)
+  document.addEventListener('click', onCiteClick)
   // 首次进入本标签页时，宽屏默认展开会话列表（之后尊重用户手动开关）
   try {
     if (!window.sessionStorage.getItem('yxt:chat-sidebar-bootstrapped')) {
@@ -1442,6 +1472,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onSidebarResize)
   window.removeEventListener('pointerup', endSidebarResize)
   window.removeEventListener('resize', syncSidebarWithViewport)
+  document.removeEventListener('click', onCiteClick)
   requestController?.abort()
 })
 </script>
@@ -1844,11 +1875,26 @@ onBeforeUnmount(() => {
                 <ChevronDown :size="12" class="tool-trail__arrow" aria-hidden="true" />
               </button>
               <div v-if="isToolsOpen(message)" class="tool-trail__list">
-                <span
+                <component
+                  :is="!isToolRunning(tool, message) && tool.refs?.length ? 'button' : 'span'"
                   v-for="(tool, index) in message.tools"
                   :key="`${tool.name}-${index}`"
                   class="tool-chip"
-                  :class="{ 'tool-chip--running': isToolRunning(tool, message) }"
+                  :class="{
+                    'tool-chip--running': isToolRunning(tool, message),
+                    'tool-chip--link': !isToolRunning(tool, message) && !!tool.refs?.length,
+                  }"
+                  :type="!isToolRunning(tool, message) && tool.refs?.length ? 'button' : undefined"
+                  :title="
+                    !isToolRunning(tool, message) && tool.refs?.length
+                      ? '查看引用原文'
+                      : undefined
+                  "
+                  @click="
+                    !isToolRunning(tool, message) && tool.refs?.length
+                      ? openRef(tool.refs[0])
+                      : undefined
+                  "
                 >
                   <template v-if="isToolRunning(tool, message)">调用{{ tool.label }}</template>
                   <template v-else>{{ tool.summary || tool.label }}</template>
@@ -1857,7 +1903,13 @@ onBeforeUnmount(() => {
                     class="tool-chip__dot"
                     aria-hidden="true"
                   />
-                </span>
+                  <ExternalLink
+                    v-else-if="tool.refs?.length"
+                    :size="10"
+                    class="tool-chip__jump"
+                    aria-hidden="true"
+                  />
+                </component>
               </div>
             </div>
             <p
@@ -3152,6 +3204,35 @@ button {
   background: #faf9f9;
   font-size: 11px;
   line-height: 16px;
+}
+.tool-chip--link {
+  cursor: pointer;
+  font-family: inherit;
+}
+.tool-chip--link:hover {
+  border-color: #e6c6cb;
+  color: var(--color-brand);
+  background: var(--chat-soft-red);
+}
+.tool-chip__jump {
+  opacity: 0.55;
+}
+.tool-chip--link:hover .tool-chip__jump {
+  opacity: 1;
+}
+/* 正文里的资料引用角标：[[case:ID]] 渲染成这里 */
+.chat-markdown :deep(.chat-cite) {
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--chat-soft-red);
+  color: var(--color-brand);
+  font-size: 11px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chat-markdown :deep(.chat-cite:hover) {
+  text-decoration: underline;
 }
 .tool-chip--running {
   border-color: var(--color-brand);

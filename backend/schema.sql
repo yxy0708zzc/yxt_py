@@ -280,3 +280,48 @@ CREATE TABLE IF NOT EXISTS guides (
   PRIMARY KEY (id),
   KEY guides_category (category, enabled)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------- 插件市场 ----------
+-- 只做「声明式插件」：清单里没有任何可执行代码，只有提示词片段、模式名、工具开关和入口链接。
+-- 上传只有平台管理员能做；普通用户可以安装、可随时关闭，关掉后 AI 不再注入该插件的内容。
+CREATE TABLE IF NOT EXISTS plugins (
+  id             VARCHAR(36)  NOT NULL,
+  slug           VARCHAR(48)  NOT NULL,
+  name           VARCHAR(64)  NOT NULL,
+  summary        VARCHAR(200) NOT NULL DEFAULT '',
+  category       VARCHAR(40)  NOT NULL DEFAULT '其他',
+  icon           VARCHAR(16)  NOT NULL DEFAULT '🧩',
+  status         VARCHAR(16)  NOT NULL DEFAULT 'published',
+  latest_version VARCHAR(24)  NOT NULL DEFAULT '',
+  installs       INT          NOT NULL DEFAULT 0,
+  created_at     VARCHAR(32)  NOT NULL,
+  updated_at     VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY plugins_slug (slug),
+  KEY plugins_status (status, category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS plugin_versions (
+  plugin_id    VARCHAR(36)  NOT NULL,
+  version      VARCHAR(24)  NOT NULL,
+  manifest     JSON         NOT NULL,
+  package_path VARCHAR(255) NOT NULL DEFAULT '',
+  size         INT          NOT NULL DEFAULT 0,
+  checksum     VARCHAR(64)  NOT NULL DEFAULT '',
+  changelog    VARCHAR(500) NOT NULL DEFAULT '',
+  published_at VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (plugin_id, version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS plugin_installs (
+  id           VARCHAR(36) NOT NULL,
+  plugin_id    VARCHAR(36) NOT NULL,
+  version      VARCHAR(24) NOT NULL DEFAULT '',
+  user_id      VARCHAR(36) NOT NULL,
+  enabled      TINYINT(1)  NOT NULL DEFAULT 1,
+  installed_at VARCHAR(32) NOT NULL,
+  updated_at   VARCHAR(32) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY plugin_installs_user (user_id, plugin_id),
+  KEY plugin_installs_plugin (plugin_id, enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

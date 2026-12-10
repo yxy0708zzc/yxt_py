@@ -4,9 +4,11 @@ import {
   Building2,
   FileText,
   FolderKanban,
+  Library,
   LogIn,
   LogOut,
   MessagesSquare,
+  Puzzle,
   ShieldCheck,
   UserRound,
 } from 'lucide-vue-next'
@@ -48,7 +50,7 @@ async function logout() {
 async function openMessage(item: WorkspaceMessage) {
   openPanel.value = null
   if (!item.read) await messages.markRead([item.id]).catch(() => {})
-  void router.push({ name: 'workspace-message-detail', params: { id: item.id } })
+  void router.push({ name: 'workspace-messages', query: { id: item.id } })
 }
 
 async function markAllMessages() {
@@ -198,6 +200,24 @@ onBeforeUnmount(() => window.removeEventListener('click', closePanels))
         >
           <FolderKanban :size="19" />
           <span class="ws-tip">我的案例</span>
+        </RouterLink>
+        <RouterLink
+          to="/workspace/library"
+          class="ws-icon"
+          active-class="is-active"
+          aria-label="资料库"
+        >
+          <Library :size="19" />
+          <span class="ws-tip">资料库</span>
+        </RouterLink>
+        <RouterLink
+          to="/workspace/plugins"
+          class="ws-icon"
+          active-class="is-active"
+          aria-label="插件市场"
+        >
+          <Puzzle :size="19" />
+          <span class="ws-tip">插件市场</span>
         </RouterLink>
         <RouterLink
           to="/workspace/info"

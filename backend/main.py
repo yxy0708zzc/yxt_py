@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from backend.api import auth, cases, chat, documents, messages, org, site
+from backend.api import auth, cases, chat, documents, library, messages, org, plugins, site
 from backend.ai import guides
 from backend.core.config import settings
 from backend.core.db import db
@@ -81,7 +81,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="亿心通", docs_url=None, redoc_url=None, lifespan=lifespan)
 install_error_handlers(app)
-for module in (auth, org, chat, documents, messages, cases, site, manage_api):
+for module in (auth, org, chat, documents, messages, cases, library, plugins, site, manage_api):
     app.include_router(module.router)
 app.include_router(chat.history_router)
 

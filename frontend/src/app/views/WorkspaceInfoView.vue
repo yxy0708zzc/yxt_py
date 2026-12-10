@@ -14,7 +14,7 @@ import PasswordSettings from '../../shared/components/account/PasswordSettings.v
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
 import { useAuthStore } from '../../shared/stores/auth'
-import { readProfileDetails, saveProfileDetails, COMMUNITY_FIELD_LABELS, type ProfileDetails } from '../../shared/utils/profileData'
+import { readProfileDetails, saveProfileDetails, loadProfileDetails, COMMUNITY_FIELD_LABELS, type ProfileDetails } from '../../shared/utils/profileData'
 import { discardPageDraft, usePageDraft } from '../../shared/utils/pageDraft'
 import { qualificationDestination } from '../../shared/utils/navigationFlow'
 
@@ -185,6 +185,18 @@ onMounted(async () => {
   if (redirectLegacyCases(route.query.tab)) return
   if (!auth.isLoggedIn) return
   if (section.value === 'documents') void loadDocuments()
+  // 先用本地镜像渲染，再用后端已保存的真实资料校正；只补空白栏，不覆盖正在编辑的内容
+  const remote = await loadProfileDetails()
+  if (remote) {
+    Object.assign(profile, remote, { community: { ...remote.community } })
+    const draftCommunity = editDraft.community as Record<string, string>
+    for (const { key } of communityFields) {
+      if (!String(draftCommunity[key] ?? '').trim()) draftCommunity[key] = remote.community[key]
+    }
+    for (const key of ['name', 'phone', 'email', 'role', 'region', 'dataLevel'] as const) {
+      if (!String(editDraft[key] ?? '').trim()) editDraft[key] = remote[key]
+    }
+  }
   try {
     const tree = await localAuthRequest<OrgTreeLite>('org/tree')
     const mine = tree.members?.find((item) => item.userId === auth.user?.id)

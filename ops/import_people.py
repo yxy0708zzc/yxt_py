@@ -1,10 +1,10 @@
 """批量导入人员（我们自己用的工具，不属于业务代码）。
 
 用法：
-    python tools/import_people.py people.json --dry-run          # 只看会发生什么
-    python tools/import_people.py people.json                    # 只导入已存在的组织/部门
-    python tools/import_people.py people.json --create-org --create-units
-    python tools/import_people.py people.json --update           # 同步部门/职位/角色
+    python ops/import_people.py people.json --dry-run          # 只看会发生什么
+    python ops/import_people.py people.json                    # 只导入已存在的组织/部门
+    python ops/import_people.py people.json --create-org --create-units
+    python ops/import_people.py people.json --update           # 同步部门/职位/角色
 
 people.json：
 

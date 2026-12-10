@@ -93,6 +93,29 @@ export interface ManageUser {
   createdAt: string
 }
 
+/** 插件包（声明式插件，管理端视角） */
+export interface ManagePlugin {
+  id: string
+  slug: string
+  name: string
+  summary: string
+  category: string
+  icon: string
+  status: 'published' | 'offline' | 'draft'
+  version: string
+  versions: number
+  installs: number
+  updatedAt: string
+}
+
+export interface ManagePluginInstall {
+  userId: string
+  username: string
+  version: string
+  enabled: boolean
+  installedAt: string
+}
+
 export class ManageError extends Error {
   status: number
   constructor(message: string, status: number) {
@@ -178,5 +201,36 @@ export const manageApi = {
     request<{ ok: boolean; enabled: boolean }>(`users/${id}/enabled`, { enabled }),
   resetUserPassword: (id: string, password: string) =>
     request<{ ok: boolean }>(`users/${id}/password`, { password }),
+  plugins: () => request<{ plugins: ManagePlugin[]; directory: string }>('plugins'),
+  setPluginStatus: (id: string, status: 'published' | 'offline' | 'draft') =>
+    request<{ ok: boolean; status: string }>(`plugins/${id}/publish`, { status }),
+  pluginInstalls: (id: string) =>
+    request<{ installs: ManagePluginInstall[] }>(`plugins/${id}/installs`),
+  /** 上传插件 zip（根目录 manifest.json）；走 multipart，不能复用 JSON request()。 */
+  uploadPlugin: async (file: File, changelog: string) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('changelog', changelog)
+    const response = await fetch(appPath('/api/manage/plugins/upload'), {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    })
+    const raw = await response.text()
+    let parsed: { message?: string; slug?: string; version?: string; name?: string } = {}
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        parsed = {}
+      }
+    }
+    if (!response.ok)
+      throw new ManageError(
+        String(parsed.message || `上传失败（${response.status}）`),
+        response.status,
+      )
+    return parsed as { slug: string; name: string; version: string }
+  },
 }
 

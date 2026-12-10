@@ -170,6 +170,11 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
         return
       }
       if (event.type === 'tool' && typeof event.name === 'string') {
+        const refs = Array.isArray((event as { refs?: unknown }).refs)
+          ? ((event as { refs?: unknown[] }).refs as unknown[])
+              .map((item) => String(item))
+              .filter(Boolean)
+          : []
         options.onTool?.({
           name: event.name,
           label: typeof event.label === 'string' && event.label ? event.label : event.name,
@@ -177,6 +182,7 @@ export async function askAgent(options: AskAgentOptions): Promise<string> {
           ...(typeof event.summary === 'string' && event.summary
             ? { summary: event.summary }
             : {}),
+          ...(refs.length ? { refs } : {}),
         })
         return
       }

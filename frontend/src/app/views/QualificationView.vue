@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, toRef, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
-import { readProfileDetails, saveProfileDetails } from '../../shared/utils/profileData'
+import { readProfileDetails, saveProfileDetails, loadProfileDetails } from '../../shared/utils/profileData'
 import {
   LocalAuthError,
   localAuthRequest,
@@ -35,6 +35,15 @@ const submitted = toRef(form, 'submitted')
 if (!isRegister) submitted.value = auth.user?.qualification === 'pending'
 onMounted(async () => {
   if (isRegister) return
+  // 用后端已保存的个人资料补空（只填空白栏，不覆盖用户已输入的内容）
+  const remote = await loadProfileDetails()
+  if (disposed || auth.user?.id !== owner) return
+  if (remote) {
+    if (!form.name) form.name = remote.name
+    if (!form.organization) form.organization = remote.organization
+    if (!form.email) form.email = remote.email
+    if (!form.phone) form.phone = remote.phone
+  }
   try {
     const [places, status] = await Promise.all([
       localAuthRequest<{ communities: QualifiedCommunity[] }>('qualification/communities'),

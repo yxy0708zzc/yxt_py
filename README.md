@@ -63,16 +63,16 @@ app_py/
 │   ├── test_attachments.py  附件上传 / 列表 / 删除 / 类型限制
 │   └── test_manager.py      平台管理员登录与概览
 │
-├── ops/                     系统运维脚本（不进业务代码）
+├── ops/                     系统运维与数据导入脚本（都不进业务代码）
 │   ├── dev.py               本地启动（MySQL + 后端 + 前端）
+│   ├── backup_db.py         MySQL 备份（mysqldump + gzip，保留 14 份）
+│   ├── import_people.py     批量建号 / 加入组织 / 分配部门（支持 --dry-run）
+│   ├── people.example.json  批量导入人员的格式示例
 │   ├── import_laws.py       导入法规到法律库（laws 表，支持 --dry-run）
 │   ├── import_cases.py      导入案例到案例库（local_cases 表，支持 --dry-run）
 │   ├── migrate_sqlite.py    SQLite → MySQL 迁移
+│   ├── migrate_columns.py   幂等补列（schema.sql 的 CREATE TABLE 不补列）
 │   └── create_admin.py      建入库管理员（引导用，一般不需要）
-│
-├── tools/                   我们自己的业务工具
-│   ├── import_people.py     批量建号 / 加入组织 / 分配部门（支持 --dry-run）
-│   └── people.example.json  导入格式示例
 │
 ├── data/                    数据目录（不入库）：documents/ 文档归档、attachments/ 附件、tls/ 证书
 ├── pyproject.toml           依赖与工具配置
@@ -206,8 +206,8 @@ core 被所有层引用，但 core 不认识任何业务
 3. 表结构只有 `backend/schema.sql` 一处；改表必须同步迁移脚本。
 4. 提示词只有 `ai/prompt.py` 一处；工具描述算提示词，改动需评审。
 5. 数据与日志只落 `data/`，代码目录不放运行期文件。
-6. 脚本分两处：`ops/` 放系统运维（启动、迁移、引导账号），`tools/` 放我们自己的业务工具（批量导入人员等）；
-   用法写在脚本自己的说明里，不进本文档。
+6. 脚本只放 `ops/`，分三类：启动与运维（`dev.py`、`backup_db.py`）、迁移（`migrate_*.py`、`create_admin.py`）、数据导入（`import_people.py`、`import_cases.py`、`import_laws.py`）；
+   用法写在脚本自己的说明里，不进本文档。原 `tools/` 目录已并入 `ops/`，不再另开脚本目录。
 7. 生产代码里不放演示/假实现；测试需要假 provider 时在 `tests/` 内定义并注入。
 8. 视觉以现有站点为准，迁移不改版；颜色、字号、圆角、间距只在 `shared/` 的样式令牌里定义。
 9. 上下文压缩是会话流水线的一步（自动执行、模型不可调用），与 `conversations.py` 同居，不放 `ai/tools.py`。

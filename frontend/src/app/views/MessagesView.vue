@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { CheckCheck, Inbox, Paperclip, PenLine, Send, Trash2, X } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import { CheckCheck, Inbox, Paperclip, PenLine, Send, Trash2, X, ArrowLeft } from 'lucide-vue-next'
 import { localAuthRequest } from '../../shared/api/localAuth'
 import { appPath } from '../../shared/utils/appPath'
 import { useAuthStore } from '../../shared/stores/auth'
@@ -10,6 +10,7 @@ import { useMessagesStore, type WorkspaceMessage } from '../../shared/stores/mes
 const auth = useAuthStore()
 const store = useMessagesStore()
 const router = useRouter()
+const route = useRoute()
 
 type View = 'inbox' | 'sent' | 'compose'
 const view = ref<View>('inbox')
@@ -38,6 +39,15 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024
 const FILE_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv', 'txt', 'md', 'json', 'png', 'jpg', 'jpeg', 'webp']
 
 const visible = computed(() => (filter.value === 'unread' ? store.unread : store.items))
+
+// 右侧详情：选中态放 URL（?id=），刷新/分享都能还原，侧边栏始终不离开页面
+const selectedId = computed(() => String(route.query.id || ''))
+const selected = computed(() => {
+  const id = selectedId.value
+  if (!id) return null
+  const pool = view.value === 'sent' ? store.sent : store.items
+  return pool.find((item) => item.id === id) ?? null
+})
 
 function summary(text: string, limit = 90) {
   const value = (text || '').replace(/\s+/g, ' ').trim()
@@ -82,13 +92,39 @@ function toggleFiles(id: string) {
 
 async function openMessage(item: WorkspaceMessage) {
   if (!item.read) void store.markRead([item.id]).catch(() => {})
-  await router.push({ name: 'workspace-message-detail', params: { id: item.id } })
+  await selectMessage(item.id)
+}
+
+function openSent(id: string) {
+  void selectMessage(id)
+}
+
+async function selectMessage(id: string) {
+  const current = selectedId.value
+  await router.replace({
+    path: route.path,
+    query: current === id ? route.query : { ...route.query, id },
+  })
+}
+
+function closeDetail() {
+  const next = { ...route.query }
+  delete next.id
+  void router.replace({ path: route.path, query: next })
+}
+
+async function deleteSelected() {
+  const item = selected.value
+  if (!item || !('read' in item)) return
+  await act(() => store.remove([item.id]))
+  closeDetail()
 }
 
 async function switchView(next: View) {
   view.value = next
   errorText.value = ''
   notice.value = ''
+  if (route.query.id) closeDetail()
   if (next === 'inbox' && !store.items.length) await store.load()
   if (next === 'sent') await store.loadSent()
   if (next === 'compose' && !units.value.length) await loadUnits()
@@ -293,8 +329,49 @@ onMounted(() => {
     </aside>
 
     <section class="messages-body">
+      <!-- 消息详情：占满右侧主区，左侧信封栏不动，返回即回列表 -->
+      <article v-if="selected && view !== 'compose'" class="messages-detail">
+        <header class="messages-detail__bar">
+          <button type="button" class="messages-detail__back" @click="closeDetail()">
+            <ArrowLeft :size="15" /> 返回列表
+          </button>
+          <button
+            v-if="'read' in selected"
+            type="button"
+            class="messages-detail__danger"
+            :disabled="busy"
+            @click="deleteSelected"
+          >
+            <Trash2 :size="14" /> 删除
+          </button>
+        </header>
+        <div class="messages-detail__card">
+          <h1>{{ selected.title }}</h1>
+          <p class="messages-detail__meta">
+            <span>{{ when(selected.createdAt) }}</span>
+            <span v-if="'recipients' in selected">· 收件 {{ selected.recipients }} 人</span>
+            <span v-else-if="selected.attachments?.length">
+              · {{ selected.attachments.length }} 个附件
+            </span>
+          </p>
+          <div class="messages-detail__body">{{ selected.body }}</div>
+          <ul v-if="selected.attachments?.length" class="messages-detail__files">
+            <li v-for="file in selected.attachments" :key="file.id">
+              <Paperclip :size="13" />
+              <a :href="downloadUrl(selected.id, file.id)" :download="file.filename">
+                {{ file.filename || '附件' }}
+              </a>
+              <span>
+                {{ (file.ext || '').toUpperCase()
+                }}{{ file.size ? ` · ${fileSize(file.size)}` : '' }}
+              </span>
+            </li>
+          </ul>
+        </div>
+      </article>
+
       <!-- 收信 -->
-      <template v-if="view === 'inbox'">
+      <template v-else-if="view === 'inbox'">
         <div class="messages-bar">
           <div class="messages-tabs" role="tablist">
             <button
@@ -338,7 +415,7 @@ onMounted(() => {
           <li
             v-for="item in visible"
             :key="item.id"
-            :class="{ 'is-unread': !item.read }"
+            :class="{ 'is-unread': !item.read, 'is-active': selectedId === item.id }"
             @click="openMessage(item)"
           >
             <span class="messages-dot" aria-hidden="true" />
@@ -403,7 +480,12 @@ onMounted(() => {
         </div>
         <p v-if="store.error" class="messages-error" role="alert">{{ store.error }}</p>
         <ul v-if="store.sent.length" class="messages-list messages-list--sent">
-          <li v-for="item in store.sent" :key="item.id">
+          <li
+            v-for="item in store.sent"
+            :key="item.id"
+            :class="{ 'is-active': selectedId === item.id }"
+            @click="openSent(item.id)"
+          >
             <div class="messages-main">
               <strong>{{ item.title }}</strong>
               <p>{{ summary(item.body, 80) }}</p>
@@ -636,9 +718,139 @@ onMounted(() => {
   line-height: 1.6;
 }
 .messages-body {
+  display: flex;
   min-width: 0;
+  min-height: 0;
+  flex-direction: column;
   overflow-y: auto;
   padding: 20px clamp(16px, 3vw, 32px) 40px;
+}
+.messages-body:has(.messages-detail) {
+  /* 详情态不留大底边，卡片正好贴满右侧主区 */
+  padding-bottom: 20px;
+}
+.messages-detail {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+.messages-detail__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.messages-detail__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #4a4448;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.messages-detail__back:hover {
+  border-color: #e0b8c0;
+  background: #fdf6f7;
+  color: var(--color-brand);
+}
+.messages-detail__danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #6b626a;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.messages-detail__danger:hover:not(:disabled) {
+  border-color: #f0c2c8;
+  background: #fdeef0;
+  color: #b5121f;
+}
+.messages-detail__danger:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.messages-detail__card {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 28px clamp(20px, 3vw, 36px) 32px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(42, 34, 38, 0.05);
+}
+.messages-detail__card h1 {
+  margin: 0;
+  color: #221d20;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.messages-detail__meta {
+  display: flex;
+  margin: 0;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f2eef0;
+  color: #9a9298;
+  font-size: 12px;
+}
+.messages-detail__body {
+  color: #3a3336;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.messages-detail__files {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+.messages-detail__files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f8f5f6;
+  color: #9a9298;
+}
+.messages-detail__files a {
+  overflow: hidden;
+  flex: 1;
+  color: #4a4448;
+  font-size: 12.5px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.messages-detail__files a:hover {
+  color: var(--color-brand);
+}
+.messages-detail__files span {
+  flex: none;
+  color: #b3aaaf;
+  font-size: 11px;
 }
 .messages-bar {
   display: flex;
@@ -734,6 +946,10 @@ onMounted(() => {
 .messages-list li:hover {
   background: #fdf7f8;
 }
+.messages-list li.is-active {
+  background: #fdf0f2;
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
 .messages-list li.is-unread .messages-main strong {
   color: #1f1a1d;
   font-weight: 600;
@@ -803,10 +1019,10 @@ onMounted(() => {
 }
 .messages-list--sent li {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
-  cursor: default;
+  cursor: pointer;
 }
 .messages-list--sent li:hover {
-  background: #fff;
+  background: #fdf7f8;
 }
 .messages-to {
   color: #8a8589;
@@ -1037,6 +1253,10 @@ onMounted(() => {
   }
   .messages-body {
     padding: 14px 14px 28px;
+  }
+  .messages-detail__card {
+    min-height: 0;
+    padding: 18px;
   }
   .messages-compose {
     min-height: 0;

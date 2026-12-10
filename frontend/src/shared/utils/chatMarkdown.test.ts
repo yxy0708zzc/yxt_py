@@ -77,4 +77,27 @@ describe("chat Markdown", () => {
     expect(result.innerHTML).not.toContain("onerror");
     expect(result.innerHTML).not.toContain("onload");
   });
+
+  it("renders library citations as in-app links without opening a new tab", () => {
+    const result = rendered(
+      "按《规范》执行[[guide:jiufen-tiaojie]]，参见[[case:abc-123]]。",
+    );
+    const links = [...result.querySelectorAll("a.chat-cite")];
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute("data-cite")).toBe("guide:jiufen-tiaojie");
+    expect(links[0].getAttribute("href")).toContain(
+      "/workspace/library?tab=guides&id=jiufen-tiaojie",
+    );
+    expect(links[1].getAttribute("href")).toContain(
+      "/workspace/library?tab=cases&id=abc-123",
+    );
+    // 站内跳转：不加 target/_blank
+    expect(links[0].getAttribute("target")).toBeNull();
+    expect(result.textContent).toContain("指导文档");
+  });
+
+  it("drops a half-typed citation during streaming", () => {
+    expect(rendered("先读一下[[gui").textContent?.trim()).toBe("先读一下");
+    expect(rendered("先读一下[[guide:jiufen").textContent?.trim()).toBe("先读一下");
+  });
 });

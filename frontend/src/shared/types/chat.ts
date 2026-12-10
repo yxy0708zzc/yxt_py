@@ -18,6 +18,8 @@ export interface ChatToolCall {
   label: string
   status: 'start' | 'done'
   summary?: string
+  /** 本次结果里可跳转的资料（`case:id` / `law:id` / `guide:id`），供轨迹点击用 */
+  refs?: string[]
 }
 
 /** AI 生成的文档（docx / xlsx / pdf），附在回答下方展示与下载。 */export interface ChatDocument {

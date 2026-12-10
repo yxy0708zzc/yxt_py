@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
-import { Building2, ClipboardCheck, LayoutDashboard, UsersRound } from 'lucide-vue-next'
+import { Building2, ClipboardCheck, LayoutDashboard, Puzzle, UsersRound } from 'lucide-vue-next'
 import { useManageStore } from '../stores'
 
 const store = useManageStore()
@@ -12,6 +12,7 @@ const navigation = [
   { to: '/manage/reviews', label: '审核中心', icon: ClipboardCheck, exact: false },
   { to: '/manage/accounts', label: '账号管理', icon: UsersRound, exact: false },
   { to: '/manage/orgs', label: '组织管理', icon: Building2, exact: false },
+  { to: '/manage/plugins', label: '插件市场', icon: Puzzle, exact: false },
 ]
 
 onMounted(async () => {
